@@ -3,157 +3,127 @@ import streamlit as st
 import pandas as pd
 import requests
 
-st.set_page_config(
-    page_title="تحلیلگر هوشمند بازار",
-    page_icon="📊",
-    layout="wide"
-)
-
-st.markdown("""
-<style>
-html, body, [class*="css"] {
-    direction: rtl;
-    text-align: right;
-}
-</style>
-""", unsafe_allow_html=True)
+st.set_page_config(page_title="تحلیلگر هوشمند بازار", layout="wide")
 
 st.title("تحلیلگر هوشمند بازار")
-st.caption("نسخه آزمایشی ۱ - موتور داده و تحلیل تکنیکال")
+st.caption("نسخه آزمایشی ۲ - دریافت داده از CoinGecko")
 
-symbols = {
-    "بیت کوین": "BTCUSDT",
-    "اتریوم": "ETHUSDT",
-    "سولانا": "SOLUSDT",
-    "چین لینک": "LINKUSDT",
-    "آوه": "AAVEUSDT",
-    "بایننس کوین": "BNBUSDT",
-    "تائو": "TAOUSDT",
-    "هایپرلیکویید": "HYPEUSDT"
+assets = {
+    "بیت کوین": "bitcoin",
+    "اتریوم": "ethereum",
+    "سولانا": "solana",
+    "چین لینک": "chainlink",
+    "آوه": "aave",
+    "بایننس کوین": "binancecoin",
+    "تائو": "bittensor",
+    "هایپرلیکویید": "hyperliquid"
 }
 
 col1, col2 = st.columns(2)
 
 with col1:
-    name = st.selectbox("انتخاب دارایی", list(symbols.keys()))
+    asset_name = st.selectbox("انتخاب دارایی", list(assets.keys()))
 
 with col2:
-    interval = st.selectbox(
-        "تایم فریم",
-        ["1h", "4h", "1d", "1w"],
-        index=2
-    )
+    timeframe = st.selectbox("تایم فریم", ["1h", "4h", "1d", "1w"], index=2)
 
-symbol = symbols[name]
+days_map = {"1h": 30, "4h": 90, "1d": 365, "1w": 365}
+days = days_map[timeframe]
 
 @st.cache_data(ttl=300)
-def get_market_data(symbol, interval):
-    url = "https://api.binance.com/api/v3/klines"
-    params = {
-        "symbol": symbol,
-        "interval": interval,
-        "limit": 300
-    }
-
-    response = requests.get(url, params=params, timeout=20)
+def get_market_data(coin_id, days):
+    url = f"https://api.coingecko.com/api/v3/coins/{coin_id}/market_chart"
+    response = requests.get(
+        url,
+        params={"vs_currency": "usd", "days": days},
+        headers={"accept": "application/json"},
+        timeout=30
+    )
     response.raise_for_status()
     data = response.json()
 
-    df = pd.DataFrame(data, columns=[
-        "time", "open", "high", "low", "close",
-        "volume", "close_time", "quote_volume",
-        "trades", "buy_volume", "buy_quote",
-        "ignore"
-    ])
-
-    for col in ["open", "high", "low", "close", "volume"]:
-        df[col] = pd.to_numeric(df[col])
+    df = pd.DataFrame({
+        "time": [x[0] for x in data["prices"]],
+        "price": [x[1] for x in data["prices"]],
+        "volume": [x[1] for x in data["total_volumes"]]
+    })
 
     df["time"] = pd.to_datetime(df["time"], unit="ms")
+    df = df.set_index("time").sort_index()
 
-    return df
+    if timeframe == "4h":
+        df = df.resample("4h").agg({
+            "price": "last",
+            "volume": "sum"
+        }).dropna()
+    elif timeframe == "1d":
+        df = df.resample("1D").agg({
+            "price": "last",
+            "volume": "sum"
+        }).dropna()
+    elif timeframe == "1w":
+        df = df.resample("1W").agg({
+            "price": "last",
+            "volume": "sum"
+        }).dropna()
+
+    return df.dropna()
 
 try:
-    df = get_market_data(symbol, interval)
+    with st.spinner("در حال دریافت اطلاعات بازار..."):
+        df = get_market_data(assets[asset_name], days)
 
-    df["EMA20"] = df["close"].ewm(
-        span=20, adjust=False
-    ).mean()
+    if df.empty or len(df) < 30:
+        st.warning("اطلاعات کافی برای تحلیل دریافت نشد.")
+        st.stop()
 
-    df["EMA50"] = df["close"].ewm(
-        span=50, adjust=False
-    ).mean()
+    df["EMA20"] = df["price"].ewm(span=20, adjust=False).mean()
+    df["EMA50"] = df["price"].ewm(span=50, adjust=False).mean()
+    df["EMA200"] = df["price"].ewm(span=200, adjust=False).mean()
 
-    df["EMA200"] = df["close"].ewm(
-        span=200, adjust=False
-    ).mean()
-
-    delta = df["close"].diff()
+    delta = df["price"].diff()
     gain = delta.clip(lower=0)
     loss = -delta.clip(upper=0)
-
-    avg_gain = gain.ewm(
-        alpha=1/14, adjust=False, min_periods=14
-    ).mean()
-
-    avg_loss = loss.ewm(
-        alpha=1/14, adjust=False, min_periods=14
-    ).mean()
-
-    rs = avg_gain / avg_loss.replace(0, float("nan"))
+    avg_gain = gain.ewm(alpha=1/14, adjust=False).mean()
+    avg_loss = loss.ewm(alpha=1/14, adjust=False).mean()
+    rs = avg_gain / avg_loss.replace(0, 0.0000001)
     df["RSI"] = 100 - (100 / (1 + rs))
 
     latest = df.iloc[-1]
+    previous = df.iloc[-2]
+    change = ((latest["price"] / previous["price"]) - 1) * 100
 
-    st.subheader(f"وضعیت {name}")
+    st.subheader(asset_name)
 
     a, b, c = st.columns(3)
-
-    a.metric("قیمت فعلی", f"{latest['close']:,.4f} USDT")
+    a.metric("قیمت فعلی", f"${latest['price']:,.4f}", f"{change:.2f}%")
     b.metric("RSI", f"{latest['RSI']:.2f}")
-    c.metric("حجم معاملات", f"{latest['volume']:,.2f}")
+    c.metric("حجم معاملات", f"${latest['volume']:,.0f}")
 
-    st.subheader("نمودار قیمت و میانگین‌ها")
+    st.subheader("نمودار قیمت و میانگین‌های متحرک")
+    st.line_chart(df[["price", "EMA20", "EMA50", "EMA200"]])
 
-    chart = df.set_index("time")[
-        ["close", "EMA20", "EMA50", "EMA200"]
-    ]
-
-    st.line_chart(chart)
-
-    st.subheader("وضعیت تکنیکال")
-
-    if latest["close"] > latest["EMA20"] > latest["EMA50"]:
-        st.success("روند کوتاه‌مدت صعودی است.")
-
-    elif latest["close"] < latest["EMA20"] < latest["EMA50"]:
-        st.error("روند کوتاه‌مدت نزولی است.")
-
+    st.subheader("تحلیل تکنیکال")
+    if latest["price"] > latest["EMA20"] > latest["EMA50"]:
+        st.success("روند کوتاه‌مدت: صعودی")
+    elif latest["price"] < latest["EMA20"] < latest["EMA50"]:
+        st.warning("روند کوتاه‌مدت: نزولی")
     else:
-        st.warning("روند کوتاه‌مدت فاقد جهت مشخص است.")
+        st.info("روند کوتاه‌مدت: خنثی یا نامشخص")
 
     if latest["RSI"] >= 70:
-        st.warning("RSI در محدوده اشباع خرید است.")
-
+        st.warning("RSI: محدوده اشباع خرید")
     elif latest["RSI"] <= 30:
-        st.warning("RSI در محدوده اشباع فروش است.")
-
+        st.success("RSI: محدوده اشباع فروش")
     else:
-        st.info("RSI در محدوده میانی قرار دارد.")
+        st.info("RSI: محدوده میانی")
 
-    st.subheader("آخرین اطلاعات بازار")
-
-    st.dataframe(
-        df.tail(10).sort_values(
-            "time", ascending=False
-        ),
-        use_container_width=True
-    )
+    st.subheader("آخرین اطلاعات")
+    st.dataframe(df.tail(10), use_container_width=True)
 
 except Exception as e:
     st.error("دریافت اطلاعات بازار ناموفق بود.")
-    st.caption(f"جزئیات خطا: {e}")
+    st.write("جزئیات خطا:", str(e))
+    st.info("چند دقیقه بعد دوباره امتحان کنید؛ ممکن است سرویس داده محدودیت موقت داشته باشد.")
 
-st.caption(
-    "این نسخه آزمایشی است و هنوز پیش‌بینی کف و سقف انجام نمی‌دهد."
-)
+st.caption("این نسخه آزمایشی است و پیش‌بینی قطعی کف و سقف بازار ارائه نمی‌دهد.")
