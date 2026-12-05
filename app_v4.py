@@ -6,6 +6,7 @@ import requests
 import streamlit as st
 
 from cycle_events import detect_structural_turns, summarize_turn_intervals
+from decision_engine import build_decision_snapshot
 from chart_patterns import detect_double_patterns
 from triangle_patterns import detect_triangle_patterns
 from head_shoulders import detect_head_shoulders
@@ -715,6 +716,27 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 "ساده‌ای برای ساخت سیگنال انجام نمی‌شود."
             )
 
+            decision = build_decision_snapshot(
+                data_errors=errors,
+                data_warnings=warnings,
+                regimes={
+                    "4h": multi_regimes["4 ساعته"],
+                    "1d": multi_regimes["روزانه"],
+                    "1w": multi_regimes["هفتگی"],
+                },
+                approved_tactical_strategy_id=None,
+                approved_cycle_model_id=None,
+            )
+            st.subheader("خروجی موتور تصمیم‌گیری")
+            st.error("WAIT — فعلاً ورود یا خروج معاملاتی صادر نمی‌شود.")
+            st.write("**افق معاملاتی:** " + "؛ ".join(decision["tactical"]["blockers"]))
+            st.write("**افق چرخه‌ای:** " + "؛ ".join(decision["cycle"]["blockers"]))
+            st.caption(
+                "این توقف عمدی است: آزمون‌های فعلی هنوز مزیت آماری پایدار برای استراتژی "
+                "معاملاتی یا دقت قابل دفاع برای کف و سقف ماژور نشان نداده‌اند. "
+                "هیچ احتمال، قیمت ورود، حدضرر یا هدف ساختگی نمایش داده نمی‌شود."
+            )
+
             st.subheader("قیمت و میانگین‌های متحرک")
             chart = data[["close", "EMA20", "EMA50", "EMA100", "EMA200", "SMA200"]].rename(
                 columns={
@@ -738,8 +760,8 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
         st.warning("تا رفع خطای منبع داده، هیچ تحلیل یا سیگنالی صادر نمی‌شود.")
 
 st.info(
-    "تاریخچه رسمی BTC از ۲۰۱۳ به داده زنده متصل شده و اختلاف کندل‌های مشترک قبل از ادغام کنترل می‌شود. "
-    "این نسخه هنوز موتور تشخیص کف/سقف، سیگنال خریدوفروش یا بک‌تست معتبر ندارد؛ "
-    "تا تکمیل آزمون‌های تاریخی و خارج از نمونه، هیچ درصد احتمال یا سیگنال معاملاتی منتشر نمی‌شود."
+    "نسخه ۴ اکنون موتور تصمیم‌گیری محافظه‌کارانه دارد؛ تا ثبت مزیت آماری مستقل برای استراتژی "
+    "و اعتبارسنجی جداگانه مدل چرخه، خروجی آن WAIT است. تحلیل ساختار، روند، کانال، الگوها، "
+    "نقدینگی قیمتی و داده لحظه‌ای صرفاً زمینه تحلیلی‌اند و به‌تنهایی مجوز معامله نیستند."
 )
-st.caption("نسخه ۴ آزمایشی — داده عمومی؛ بدون توصیه سرمایه‌گذاری")
+st.caption("نسخه ۴ پژوهشی — داده عمومی؛ سیگنال معاملاتی تأییدنشده")
