@@ -74,6 +74,8 @@ def detect_liquidity_proxies(
     confirmed_lows: list[tuple[int, float, int]] = []
     active_high_pool: tuple[float, int, int] | None = None
     active_low_pool: tuple[float, int, int] | None = None
+    last_high_pool_signature: tuple[int, int] | None = None
+    last_low_pool_signature: tuple[int, int] | None = None
     last_high_sweep = -10**9
     last_low_sweep = -10**9
 
@@ -97,12 +99,22 @@ def detect_liquidity_proxies(
             tol = current_atr * pool_tolerance_atr
             if len(confirmed_highs) >= 2:
                 a, b = confirmed_highs[-2:]
-                if abs(a[1] - b[1]) <= tol and i > b[2]:
+                signature = (a[0], b[0])
+                if (
+                    abs(a[1] - b[1]) <= tol and i > b[2]
+                    and signature != last_high_pool_signature
+                ):
                     active_high_pool = ((a[1] + b[1]) / 2.0, b[2], i)
+                    last_high_pool_signature = signature
             if len(confirmed_lows) >= 2:
                 a, b = confirmed_lows[-2:]
-                if abs(a[1] - b[1]) <= tol and i > b[2]:
+                signature = (a[0], b[0])
+                if (
+                    abs(a[1] - b[1]) <= tol and i > b[2]
+                    and signature != last_low_pool_signature
+                ):
                     active_low_pool = ((a[1] + b[1]) / 2.0, b[2], i)
+                    last_low_pool_signature = signature
 
             events = []
             if active_high_pool is not None:
