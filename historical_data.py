@@ -146,3 +146,39 @@ def reconcile_archive_with_live(
         "live_last_utc": live.index[-1].isoformat(),
     }
     return combined, diagnostics
+
+
+def load_kraken_history_csv(source: str | Path | IO[str] | IO[bytes]) -> pd.DataFrame:
+    """Load the normalized, headered CSV committed by the bootstrap workflow."""
+    try:
+        frame = pd.read_csv(source, index_col=0)
+    except Exception as exc:
+        raise ValueError(f"Unable to read normalized Kraken history CSV: {exc}") from exc
+    if frame.empty:
+        raise ValueError("Normalized Kraken history file is empty.")
+    if list(frame.columns) != OUTPUT_COLUMNS:
+        raise ValueError(
+            f"Expected normalized columns {OUTPUT_COLUMNS}; found {list(frame.columns)}."
+        )
+    index = pd.to_datetime(frame.index, utc=True, errors="coerce")
+    if index.isna().any():
+        raise ValueError("Normalized history contains invalid timestamps.")
+    if not index.is_monotonic_increasing or index.has_duplicates:
+        raise ValueError("Normalized history timestamps must be unique and ascending.")
+    for column in OUTPUT_COLUMNS:
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    if frame[OUTPUT_COLUMNS].isna().any().any():
+        raise ValueError("Normalized history contains missing or non-numeric fields.")
+    if not frame[OUTPUT_COLUMNS].map(lambda col: col.map(math.isfinite)).all().all():
+        raise ValueError("Normalized history contains non-finite values.")
+    prices = frame[["open", "high", "low", "close"]]
+    if (prices <= 0).any().any():
+        raise ValueError("Normalized history contains non-positive prices.")
+    if (frame["volume"] < 0).any() or (frame["trades"] < 0).any():
+        raise ValueError("Normalized history contains negative volume or trades.")
+    if (frame["high"] < prices[["open", "low", "close"]].max(axis=1)).any():
+        raise ValueError("Normalized history contains invalid candle highs.")
+    if (frame["low"] > prices[["open", "high", "close"]].min(axis=1)).any():
+        raise ValueError("Normalized history contains invalid candle lows.")
+    frame.index = pd.DatetimeIndex(index, name="time")
+    return frame[OUTPUT_COLUMNS]
