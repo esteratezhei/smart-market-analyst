@@ -1,0 +1,33 @@
+"""Smoke-check the public FRED graph CSV endpoint without making trading claims."""
+from __future__ import annotations
+
+import json
+
+import requests
+
+from macro_series import FRED_CSV_URL, parse_fred_macro_csv
+
+
+def main() -> None:
+    response = requests.get(
+        FRED_CSV_URL,
+        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    parsed = parse_fred_macro_csv(response.text)
+    summary = {
+        key: {
+            "status": value["status"],
+            "observation_date": value["observation_date"],
+            "value_available": value["value"] is not None,
+        }
+        for key, value in parsed.items()
+    }
+    print(json.dumps({"source": FRED_CSV_URL, "series": summary}, ensure_ascii=False, indent=2))
+    if not any(value["value_available"] for value in parsed.values()):
+        raise RuntimeError("FRED returned no usable macro observations.")
+
+
+if __name__ == "__main__":
+    main()
