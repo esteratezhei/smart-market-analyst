@@ -18,8 +18,8 @@ class MajorTurnLabelTests(unittest.TestCase):
         close = close.astype(float)
         return pd.DataFrame({
             "open": close,
-            "high": close + 1.0,
-            "low": close - 1.0,
+            "high": close * 1.01,
+            "low": close * 0.99,
             "close": close,
             "volume": 1.0,
         }, index=index)
