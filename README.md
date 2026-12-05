@@ -97,3 +97,8 @@
 
 ### Cycle strategy research gate
 A fixed causal CHOCH-only long/flat candidate is evaluated separately from descriptive turn detection. It enters after confirmed CHOCH_UP and exits after confirmed CHOCH_DOWN, with next-open execution, fees/slippage, chronological holdout and five walk-forward folds. It is research-only; no live BUY/SELL is enabled unless the strategy demonstrates robust net edge.
+
+
+### نتیجه ارزیابی استراتژی CHOCH (2026-12-05)
+- CI run 47563864183 موفق شد. CHOCH در holdout چهارساعته +222.2٪ در برابر EMA +348.8٪ و buy-and-hold +404.2٪؛ در holdout روزانه +175.9٪ در برابر EMA +284.0٪ و buy-and-hold +375.3٪ ثبت کرد. افت سرمایه CHOCH به‌ترتیب 46.2٪ و 44.6٪ بود.
+- در walk-forward پنج‌تایی، CHOCH فقط در 1/5 fold چهارساعته و 2/5 fold روزانه buy-and-hold را شکست داد؛ بدترین افت fold به‌ترتیب 64.4٪ و 54.4٪ بود. **نتیجه: مزیت معاملاتی تأیید نشد؛ سیگنال زنده ممنوع و WAIT حفظ می‌شود.** جزئیات و محدودیت‌ها در V4_MASTER_SPEC.md.
