@@ -10,6 +10,7 @@ on:
       - "market_data.py"
       - "backtest.py"
       - "market_structure.py"
+      - "price_action.py"
       - "cycle_validation.py"
       - "historical_data.py"
       - "data/**"
