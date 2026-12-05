@@ -7,6 +7,7 @@ import streamlit as st
 from cycle_events import detect_structural_turns, summarize_turn_intervals
 from chart_patterns import detect_double_patterns
 from liquidity_proxies import detect_liquidity_proxies
+from candlestick_patterns import detect_candlestick_patterns
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -249,6 +250,32 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.caption(
                 "این‌ها فقط proxyهای استخراج‌شده از OHLC هستند؛ دفتر سفارش، معاملات اجراشده، "
                 "جریان نهنگ‌ها یا فعالیت نهادی را نشان نمی‌دهند و سیگنال معامله نیستند."
+            )
+
+            candles = detect_candlestick_patterns(raw.tail(300))
+            candle_events = candles[candles["candle_patterns"] != ""]
+            recent_candle = (
+                candle_events.iloc[-1]
+                if not candle_events.empty
+                and candles.index.get_loc(candle_events.index[-1]) >= len(candles) - 30
+                else None
+            )
+            st.subheader("الگوهای کندلی با زمینه روند")
+            if recent_candle is None:
+                st.write("در ۳۰ کندل اخیر الگوی کندلی معتبر ثبت نشده است.")
+            else:
+                st.write(
+                    f"{recent_candle['candle_patterns'].replace('|', '، ')} | "
+                    f"زمینه روند قبل از کندل: {recent_candle['trend_context']}"
+                )
+                st.caption(
+                    f"زمان بسته‌شدن کندل: {candle_events.index[-1]} | "
+                    f"جهت هندسی الگو: "
+                    f"{'صعودی' if recent_candle['pattern_direction'] > 0 else 'نزولی' if recent_candle['pattern_direction'] < 0 else 'خنثی'}"
+                )
+            st.caption(
+                "الگوهای کندلی با نسبت بدنه و سایه و روند پنج‌کندلی قبلی تشخیص داده می‌شوند؛ "
+                "به‌تنهایی مبنای ورود یا خروج نیستند."
             )
 
             turns = detect_structural_turns(structure)
