@@ -369,6 +369,17 @@ class BacktestCoreTests(unittest.TestCase):
         self.assertEqual(list(ledger["position"]), [0., 1., 1., 1.])
         self.assertEqual(float(ledger.iloc[0]["net_return"]), 0.0)
 
+    def test_initial_position_carries_into_first_out_of_sample_bar(self):
+        from backtest import run_long_flat_backtest
+        candles = self._candles()
+        signal = pd.Series([0., 0., 0., 0.], index=candles.index)
+        ledger, _ = run_long_flat_backtest(
+            candles, signal, fee_bps=0, slippage_bps=0,
+            initial_position=1,
+        )
+        self.assertEqual(list(ledger["position"]), [1., 0., 0., 0.])
+        self.assertAlmostEqual(float(ledger.iloc[0]["gap_return"]), 0.1)
+
     def test_transaction_costs_reduce_equity(self):
         from backtest import run_long_flat_backtest
         candles = self._candles()
