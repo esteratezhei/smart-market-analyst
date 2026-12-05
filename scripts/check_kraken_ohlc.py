@@ -88,6 +88,9 @@ def check_interval(interval: int) -> None:
         f"api_rows={len(live)} overlap={diagnostics['overlap_rows']} "
         f"merged_rows={len(combined)} max_abs_error="
         f"{diagnostics['max_absolute_overlap_error']:.3g} "
+        f"volume_diff_rows={diagnostics['volume_mismatch_rows']} "
+        f"trade_count_diff_rows={diagnostics['trade_count_mismatch_rows']} "
+        f"max_volume_diff_pct={diagnostics['max_volume_relative_error_pct']:.3g} "
         f"last_closed_utc={datetime.fromtimestamp(last_closed_start, timezone.utc).isoformat()}"
     )
 
