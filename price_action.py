@@ -97,10 +97,18 @@ def detect_price_action(
         if upper_offset <= lower_offset:
             continue
 
-        local_range = float(np.median(
-            (highs[start:end] - lows[start:end]) / closes[start:end]
-        ))
-        tolerance = max(local_range * touch_tolerance_atr, 1e-8)
+        # Median true-range percentage is used as the volatility scale for
+        # channel-touch tolerance (not raw candle range).
+        prior_closes = closes[start - 1:end - 1] if start > 0 else closes[start:end]
+        true_range = np.maximum(
+            highs[start:end] - lows[start:end],
+            np.maximum(
+                np.abs(highs[start:end] - prior_closes),
+                np.abs(lows[start:end] - prior_closes),
+            ),
+        )
+        atr_pct = float(np.median(true_range / closes[start:end]))
+        tolerance = max(atr_pct * touch_tolerance_atr, 1e-8)
         upper_touches = int(np.sum(np.abs(upper_residuals - upper_offset) <= tolerance))
         lower_touches = int(np.sum(np.abs(lower_residuals - lower_offset) <= tolerance))
 
