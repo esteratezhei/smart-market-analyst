@@ -4,7 +4,7 @@ import pandas as pd
 
 from cycle_validation import (
     evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
-    wilson_interval,
+    wilson_interval, block_bootstrap_turn_metrics,
 )
 from scripts.evaluate_btc_cycle_events import (
     apply_confirmation_cooldown, filter_predictions_known_by,
@@ -231,3 +231,44 @@ class WilsonIntervalTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class BlockBootstrapTests(unittest.TestCase):
+    def _events(self):
+        labels = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": f"2020-{month:02d}-10T00:00:00Z",
+             "pivot_price": 100.}
+            for month in range(1, 13)
+        ])
+        predictions = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": f"2020-{month:02d}-11T00:00:00Z",
+             "pivot_price": 101., "reversal_confirmed_at": f"2020-{month:02d}-20T00:00:00Z"}
+            for month in range(1, 13)
+        ])
+        return predictions, labels
+
+    def test_block_bootstrap_is_reproducible_and_returns_bounded_metrics(self):
+        predictions, labels = self._events()
+        first = block_bootstrap_turn_metrics(
+            predictions, labels, maximum_time_error_days=2,
+            block_days=90, replicates=30, seed=7,
+        )
+        second = block_bootstrap_turn_metrics(
+            predictions, labels, maximum_time_error_days=2,
+            block_days=90, replicates=30, seed=7,
+        )
+        self.assertEqual(first, second)
+        bottom = first["by_turn_type"]["potential_bottom"]
+        median, low, high = bottom["precision"]
+        self.assertEqual(median, 1.0)
+        self.assertLessEqual(0.0, low)
+        self.assertLessEqual(low, high)
+        self.assertLessEqual(high, 1.0)
+        self.assertEqual(bottom["valid_precision_replicates"], 30)
+
+    def test_block_bootstrap_rejects_block_shorter_than_embargo(self):
+        predictions, labels = self._events()
+        with self.assertRaisesRegex(ValueError, "twice"):
+            block_bootstrap_turn_metrics(
+                predictions, labels, maximum_time_error_days=45,
+                block_days=90, replicates=5,
+            )
