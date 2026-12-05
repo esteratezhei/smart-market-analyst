@@ -31,6 +31,32 @@ STRUCTURE_CONFIG = {"left_bars": 7, "right_bars": 7}
 MAXIMUM_TIME_ERROR_DAYS = 45
 
 
+def apply_confirmation_cooldown(
+    predictions: pd.DataFrame, cooldown_days: int
+) -> pd.DataFrame:
+    """Keep the first causal event, then suppress same-type repeats temporarily."""
+    if cooldown_days < 0:
+        raise ValueError("cooldown_days must be non-negative.")
+    kept = []
+    for _, group in predictions.groupby("turn_type", sort=True):
+        group = group.sort_values("reversal_confirmed_at")
+        last_kept = None
+        for row in group.itertuples(index=False):
+            confirmed = pd.Timestamp(row.reversal_confirmed_at)
+            if last_kept is None or confirmed - last_kept >= pd.Timedelta(days=cooldown_days):
+                kept.append(row.Index if hasattr(row, "Index") else row)
+                last_kept = confirmed
+    if not kept:
+        return predictions.iloc[0:0].copy()
+    # Keep original rows and their exact columns without reconstructing values.
+    kept_times = {(row.turn_type, row.pivot_time, row.reversal_confirmed_at) for row in kept}
+    mask = [
+        (row.turn_type, row.pivot_time, row.reversal_confirmed_at) in kept_times
+        for row in predictions.itertuples(index=False)
+    ]
+    return predictions.loc[mask].copy()
+
+
 def evaluate_daily_btc() -> dict[str, object]:
     candles = load_kraken_history_csv(ROOT / "data" / "btc_1d.csv.gz")
     structure = detect_market_structure(candles, **STRUCTURE_CONFIG)
@@ -78,6 +104,19 @@ def evaluate_daily_btc() -> dict[str, object]:
         )
         chronological_slices[name] = slice_result["by_turn_type"]
 
+    # Diagnostic-only cooldown experiments test whether repeat CHOCH events
+    # inflate false positives. No cooldown is selected for live use here.
+    cooldown_sensitivity = {}
+    for cooldown_days in (60, 90, 120):
+        cooled = apply_confirmation_cooldown(predictions, cooldown_days)
+        cooled_result = evaluate_turn_predictions(
+            cooled, labels, maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS
+        )
+        cooldown_sensitivity[str(cooldown_days)] = {
+            "retained_predictions": len(cooled),
+            "by_turn_type": cooled_result["by_turn_type"],
+        }
+
     # Test whether conclusions depend heavily on the arbitrary 25% label
     # reversal threshold. The causal prediction series stays unchanged.
     definition_sensitivity = {}
@@ -117,7 +156,7 @@ def evaluate_daily_btc() -> dict[str, object]:
         },
         "evaluation": result,
         "chronological_slices": chronological_slices,
-        "definition_sensitivity": definition_sensitivity,
+        "definition_sensitivity": definition_sensitivity,\n        "cooldown_sensitivity": cooldown_sensitivity,
         "release_status": "diagnostic_only_not_a_trading_signal",
     }
 
