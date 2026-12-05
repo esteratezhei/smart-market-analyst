@@ -39,10 +39,21 @@ def evaluate_daily_btc() -> dict[str, object]:
     if "reversal_confirmed_at" not in predictions.columns:
         predictions["reversal_confirmed_at"] = pd.Series(dtype="datetime64[ns, UTC]")
     labels = label_major_turns(candles, **LABEL_CONFIG)
+
+    # Do not score recent predictions whose full reference horizon has not elapsed.
+    evaluation_cutoff = candles.index[-1] - pd.Timedelta(
+        days=LABEL_CONFIG["forward_horizon_days"]
+    )
+    mature_mask = pd.to_datetime(predictions["pivot_time"], utc=True) <= evaluation_cutoff
+    censored_predictions = int((~mature_mask).sum())
+    predictions = predictions.loc[mature_mask].copy()
+
     result = evaluate_turn_predictions(
         predictions, labels,
         maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
     )
+    result["censored_immature_predictions"] = censored_predictions
+    result["evaluation_cutoff_utc"] = evaluation_cutoff.isoformat()
     matches = result.pop("matches")
     result["matched_events"] = matches.to_dict(orient="records")
     return {
