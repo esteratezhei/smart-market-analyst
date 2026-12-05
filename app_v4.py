@@ -13,7 +13,8 @@ from liquidity_proxies import detect_liquidity_proxies
 from candlestick_patterns import detect_candlestick_patterns
 from macro_series import FRED_CSV_URL, parse_fred_macro_csv
 from macro_calendar import (
-    BLS_CALENDAR_URL, FOMC_CALENDAR_URL, parse_bls_ics, parse_fomc_calendar,
+    BLS_CALENDAR_URL, BLS_SCHEDULE_URL_TEMPLATE, FOMC_CALENDAR_URL,
+    parse_bls_ics, parse_bls_schedule_html, parse_fomc_calendar,
 )
 from market_microstructure import (
     combine_microstructure_snapshot, parse_kraken_order_book, parse_kraken_recent_trades,
@@ -40,17 +41,46 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_bls_calendar() -> list[dict[str, str]]:
-    response = requests.get(
-        BLS_CALENDAR_URL,
-        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
-        timeout=20,
-    )
-    response.raise_for_status()
-    return parse_bls_ics(
-        response.text,
-        now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
-        days_ahead=45,
-    )
+    now = pd.Timestamp.now(tz="UTC").to_pydatetime()
+    try:
+        response = requests.get(
+            BLS_CALENDAR_URL,
+            headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+            timeout=12,
+        )
+        response.raise_for_status()
+        return parse_bls_ics(response.text, now=now, days_ahead=45)
+    except Exception as ics_error:
+        # The official ICS feed can return 403 from some hosted environments.
+        # Fall back to the official BLS month-list HTML pages; never invent dates.
+        start_month = pd.Timestamp(now.year, now.month, 1, tz="UTC")
+        end_month = start_month + pd.Timedelta(days=45)
+        cursor = start_month
+        events: list[dict[str, str]] = []
+        while cursor <= end_month:
+            url = BLS_SCHEDULE_URL_TEMPLATE.format(
+                year=cursor.year, month=cursor.month
+            )
+            response = requests.get(
+                url,
+                headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
+                timeout=12,
+            )
+            response.raise_for_status()
+            events.extend(
+                parse_bls_schedule_html(response.text, now=now, days_ahead=45)
+            )
+            cursor = cursor + pd.DateOffset(months=1)
+        unique = {
+            (event["starts_at_utc"], event["title"]): event
+            for event in events
+        }
+        if not unique:
+            raise RuntimeError(
+                f"No upcoming BLS releases found via official calendar fallback "
+                f"(ICS error: {ics_error})."
+            )
+        return sorted(unique.values(), key=lambda event: event["starts_at_utc"])
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
