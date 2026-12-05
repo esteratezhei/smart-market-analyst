@@ -33,6 +33,28 @@ STRUCTURE_CONFIG = {"left_bars": 7, "right_bars": 7}
 MAXIMUM_TIME_ERROR_DAYS = 45
 
 
+def filter_predictions_known_by(
+    predictions: pd.DataFrame, cutoff: pd.Timestamp
+) -> pd.DataFrame:
+    """Keep only pivots whose reversal confirmation was observable by cutoff."""
+    required = {"pivot_time", "reversal_confirmed_at"}
+    missing = required.difference(predictions.columns)
+    if missing:
+        raise ValueError(f"Predictions are missing maturity columns: {sorted(missing)}")
+    cutoff = pd.Timestamp(cutoff)
+    if cutoff.tzinfo is None:
+        raise ValueError("Evaluation cutoff must be timezone-aware.")
+    pivot_times = pd.to_datetime(predictions["pivot_time"], utc=True, errors="raise")
+    confirmation_times = pd.to_datetime(
+        predictions["reversal_confirmed_at"], utc=True, errors="raise"
+    )
+    if pivot_times.isna().any() or confirmation_times.isna().any():
+        raise ValueError("Prediction pivot and confirmation times cannot be missing.")
+    cutoff = cutoff.tz_convert("UTC")
+    known = (pivot_times <= cutoff) & (confirmation_times <= cutoff)
+    return predictions.loc[known].copy()
+
+
 def apply_confirmation_cooldown(
     predictions: pd.DataFrame, cooldown_days: int
 ) -> pd.DataFrame:
@@ -86,9 +108,9 @@ def evaluate_daily_btc() -> dict[str, object]:
     evaluation_cutoff = candles.index[-1] - pd.Timedelta(
         days=LABEL_CONFIG["forward_horizon_days"]
     )
-    mature_mask = pd.to_datetime(predictions["pivot_time"], utc=True) <= evaluation_cutoff
-    censored_predictions = int((~mature_mask).sum())
-    predictions = predictions.loc[mature_mask].copy()
+    mature_predictions = filter_predictions_known_by(predictions, evaluation_cutoff)
+    censored_predictions = len(predictions) - len(mature_predictions)
+    predictions = mature_predictions
 
     # Independent reference benchmark: close-only directional-change labels.
     # This avoids reusing the symmetric wick-extrema definition above.
@@ -150,9 +172,7 @@ def evaluate_daily_btc() -> dict[str, object]:
             scale_turns["reversal_confirmed_at"] = pd.Series(
                 dtype="datetime64[ns, UTC]"
             )
-        scale_turns = scale_turns[
-            pd.to_datetime(scale_turns["pivot_time"], utc=True) <= evaluation_cutoff
-        ].copy()
+        scale_turns = filter_predictions_known_by(scale_turns, evaluation_cutoff)
         scale_result = evaluate_turn_predictions(
             scale_turns, labels, maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS
         )
@@ -186,10 +206,9 @@ def evaluate_daily_btc() -> dict[str, object]:
                 scale_turns["reversal_confirmed_at"] = pd.Series(
                     dtype="datetime64[ns, UTC]"
                 )
-            scale_turns = scale_turns[
-                pd.to_datetime(scale_turns["pivot_time"], utc=True)
-                <= evaluation_cutoff
-            ].copy()
+            scale_turns = filter_predictions_known_by(
+                scale_turns, evaluation_cutoff
+            )
             scale_eval = evaluate_turn_predictions(
                 scale_turns, major_labels,
                 maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
