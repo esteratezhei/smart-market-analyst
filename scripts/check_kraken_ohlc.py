@@ -8,9 +8,17 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import math
+from pathlib import Path
 import sys
 
+import pandas as pd
 import requests
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
+
+from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 
 URL = "https://api.kraken.com/0/public/OHLC"
 PAIR = "XBTUSD"
@@ -46,13 +54,14 @@ def check_interval(interval: int) -> None:
             raise RuntimeError(f"Malformed OHLC row for interval {interval}m")
         ts = int(row[0])
         o, h, low, close, volume = map(float, (row[1], row[2], row[3], row[4], row[6]))
-        if not all(math.isfinite(value) for value in (o, h, low, close, volume)):
+        trades = float(row[7])
+        if not all(math.isfinite(value) for value in (o, h, low, close, volume, trades)):
             raise RuntimeError(f"Non-finite OHLCV value in interval {interval}m")
         if min(o, h, low, close) <= 0 or volume < 0:
             raise RuntimeError(f"Invalid price/volume in interval {interval}m")
         if h < max(o, low, close) or low > min(o, h, close):
             raise RuntimeError(f"Invalid OHLC relationship in interval {interval}m")
-        parsed.append((ts, o, h, low, close, volume))
+        parsed.append((ts, o, h, low, close, volume, trades))
 
     timestamps = [row[0] for row in parsed]
     if timestamps != sorted(set(timestamps)):
@@ -66,10 +75,20 @@ def check_interval(interval: int) -> None:
     if now - candle_close_time > interval_seconds * 2:
         raise RuntimeError(f"Latest closed candle is stale for interval {interval}m")
 
+    live = pd.DataFrame(
+        [row[1:] for row in parsed[:-1]],
+        columns=["open", "high", "low", "close", "volume", "trades"],
+        index=pd.to_datetime([row[0] for row in parsed[:-1]], unit="s", utc=True),
+    )
+    filename = "btc_4h.csv.gz" if interval == 240 else "btc_1d.csv.gz"
+    archive = load_kraken_history_csv(REPOSITORY_ROOT / "data" / filename)
+    combined, diagnostics = reconcile_archive_with_live(archive, live)
     print(
         f"OK interval={interval}m pair={pair_keys[0]} "
-        f"rows={len(parsed)} last_closed_utc="
-        f"{datetime.fromtimestamp(last_closed_start, timezone.utc).isoformat()}"
+        f"api_rows={len(live)} overlap={diagnostics['overlap_rows']} "
+        f"merged_rows={len(combined)} max_abs_error="
+        f"{diagnostics['max_absolute_overlap_error']:.3g} "
+        f"last_closed_utc={datetime.fromtimestamp(last_closed_start, timezone.utc).isoformat()}"
     )
 
 
