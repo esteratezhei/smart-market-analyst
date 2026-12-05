@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 BLS_CALENDAR_URL = "https://www.bls.gov/schedule/news_release/bls.ics"
+BLS_SCHEDULE_URL_TEMPLATE = "https://www.bls.gov/schedule/{year}/{month:02d}_sched_list.htm"
 FOMC_CALENDAR_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 RELEVANT_TERMS = (
     "consumer price index", "employment situation", "producer price index",
@@ -105,6 +106,64 @@ def parse_bls_ics(
                 current["SUMMARY"] = value
 
     return sorted(events, key=lambda event: event["starts_at_utc"])
+
+
+def parse_bls_schedule_html(
+    html_text: str,
+    *,
+    now: datetime | None = None,
+    days_ahead: int = 45,
+) -> list[dict[str, str]]:
+    """Parse official BLS month-list pages when the iCalendar feed is blocked."""
+    if not isinstance(html_text, str) or not re.search(
+        r"Schedule of Selected Releases|Schedule of Releases", html_text, re.IGNORECASE
+    ):
+        raise ValueError("Invalid official BLS monthly schedule page.")
+    if days_ahead < 1:
+        raise ValueError("days_ahead must be positive.")
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware.")
+    now = now.astimezone(timezone.utc)
+    end = now + timedelta(days=days_ahead)
+
+    plain = re.sub(r"<[^>]+>", " ", html_text)
+    plain = re.sub(r"\\s+", " ", html_unescape(plain))
+    weekdays = r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)"
+    months = (
+        "January|February|March|April|May|June|July|August|September|October|November|December"
+    )
+    row_pattern = re.compile(
+        rf"\\b{weekdays},?\\s+({months})\\s+(\\d{{1,2}}),?\\s+(\\d{{4}})"
+        rf"\\s+(\\d{{1,2}}:\\d{{2}})\\s*(AM|PM)\\s+(.*?)"
+        rf"(?=\\s+{weekdays},?\\s+(?:{months})\\s+\\d{{1,2}},?\\s+\\d{{4}}"
+        rf"\\s+\\d{{1,2}}:\\d{{2}}\\s*(?:AM|PM)|\\s+NOTE:|\\s+Last Modified Date:|$)",
+        re.IGNORECASE,
+    )
+
+    events: list[dict[str, str]] = []
+    for match in row_pattern.finditer(plain):
+        month, day, year, clock, meridiem, title = match.groups()
+        try:
+            local = datetime.strptime(
+                f"{month} {day} {year} {clock} {meridiem}",
+                "%B %d %Y %I:%M %p",
+            ).replace(tzinfo=ZoneInfo("America/New_York"))
+        except (ValueError, ZoneInfoNotFoundError):
+            continue
+        start = local.astimezone(timezone.utc)
+        normalized = title.casefold()
+        if now <= start <= end and any(term in normalized for term in RELEVANT_TERMS):
+            events.append({
+                "title": title.strip(),
+                "starts_at_utc": start.isoformat(),
+                "source": "BLS official monthly release schedule",
+            })
+    unique = {
+        (event["starts_at_utc"], event["title"]): event
+        for event in events
+    }
+    return sorted(unique.values(), key=lambda event: event["starts_at_utc"])
 
 
 def parse_fomc_calendar(
