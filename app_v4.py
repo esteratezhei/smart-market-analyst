@@ -150,9 +150,10 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 "این بخش ساختار بازار را توصیف می‌کند و به‌تنهایی سیگنال خرید یا فروش نیست."
             )
 
-            multi_regimes = {"4 ساعته": regime["regime"], "روزانه": "در حال ارزیابی", "هفتگی": "در حال ارزیابی"}
+            multi_regimes = {}
             for other_label, other_minutes in (("4 ساعته", 240), ("روزانه", 1440), ("هفتگی", 10080)):
                 if other_label == timeframe_label:
+                    multi_regimes[other_label] = regime["regime"]
                     continue
                 other_frame = timeframe_data[other_label][0]
                 other_errors, _ = validate_ohlcv(other_frame, other_minutes)
