@@ -21,6 +21,7 @@ from market_microstructure import (
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from support_resistance import calculate_support_resistance
+from fibonacci_analysis import calculate_fibonacci_context
 from market_structure import detect_market_structure
 from price_action import detect_price_action
 from market_data import (
@@ -327,6 +328,46 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 "فقط نقاطی که پیش از کندل جاری قابل‌شناسایی بوده‌اند لحاظ شده‌اند. "
                 "این سطوح ناحیه احتمالی‌اند، نه قیمت قطعی برگشت."
             )
+
+            fib = calculate_fibonacci_context(raw.tail(600), structure.tail(600))
+            latest_fib = fib.iloc[-1]
+            with st.expander("فیبوناچی قیمت و پنجره‌های زمانی", expanded=False):
+                if latest_fib["swing_direction"]:
+                    st.write(
+                        "آخرین موج تأییدشده: "
+                        + ("صعودی" if latest_fib["swing_direction"] == "UP" else "نزولی")
+                    )
+                    f1, f2, f3, f4 = st.columns(4)
+                    for column, ratio, label in zip(
+                        (f1, f2, f3, f4),
+                        ("0_382", "0_500", "0_618", "0_786"),
+                        ("38.2٪", "50٪", "61.8٪", "78.6٪"),
+                    ):
+                        column.metric(label, f"${latest_fib[f'retracement_{ratio}']:,.2f}")
+                    st.caption(
+                        f"گسترش 127.2٪: ${latest_fib['extension_1_272']:,.2f} | "
+                        f"گسترش 161.8٪: ${latest_fib['extension_1_618']:,.2f}"
+                    )
+                    time_labels = (
+                        ("0.618", "time_0_618"),
+                        ("1.0", "time_1_0"),
+                        ("1.618", "time_1_618"),
+                    )
+                    projections = [
+                        f"{ratio}× طول موج: {latest_fib[column].strftime('%Y-%m-%d')}"
+                        for ratio, column in time_labels
+                        if pd.notna(latest_fib[column])
+                    ]
+                    st.caption(
+                        "پنجره‌های زمانی مکانیکی از طول آخرین موج: "
+                        + (" | ".join(projections) if projections else "ناکافی")
+                    )
+                else:
+                    st.write("برای محاسبه فیبوناچی، دو سوئینگ متضادِ تأییدشده کافی نیست.")
+                st.caption(
+                    "سطوح قیمت و زمان از آخرین موج کامل محاسبه می‌شوند؛ "
+                    "این‌ها نواحی مرجع هندسی‌اند، نه پیش‌بینی قطعی یا سیگنال."
+                )
 
             price_action = detect_price_action(raw.tail(81), window=80)
             latest_action = price_action.iloc[-1]
