@@ -24,6 +24,7 @@ on:
       - "market_microstructure.py"
       - "market_regime.py"
       - "cycle_events.py"
+      - "cycle_strategy.py"
       - "price_action.py"
       - "cycle_validation.py"
       - "historical_data.py"
@@ -59,7 +60,7 @@ jobs:
       - name: Install data dependencies
         run: python -m pip install pandas requests
       - name: Compile v4 modules and tests
-        run: python -m py_compile app_v4.py decision_engine.py market_data.py historical_data.py backtest.py market_structure.py chart_patterns.py liquidity_proxies.py candlestick_patterns.py triangle_patterns.py head_shoulders.py support_resistance.py fibonacci_analysis.py macro_calendar.py macro_series.py market_microstructure.py market_regime.py price_action.py cycle_events.py cycle_validation.py scripts/evaluate_btc_cycle_events.py scripts/evaluate_btc_price_action.py scripts/evaluate_btc_chart_patterns.py scripts/evaluate_btc_liquidity_proxies.py scripts/evaluate_btc_candlestick_patterns.py scripts/evaluate_btc_triangle_patterns.py scripts/evaluate_btc_head_shoulders.py scripts/check_macro_calendar.py scripts/check_fred_macro_series.py scripts/check_kraken_microstructure.py scripts/check_kraken_ohlc.py scripts/bootstrap_kraken_btc_history.py scripts/verify_kraken_btc_history.py scripts/evaluate_btc_baseline.py tests/test_market_data.py tests/test_cycle_validation.py tests/test_price_action.py tests/test_chart_patterns.py tests/test_liquidity_proxies.py tests/test_candlestick_patterns.py tests/test_triangle_patterns.py tests/test_head_shoulders.py tests/test_support_resistance.py tests/test_fibonacci_analysis.py tests/test_decision_engine.py tests/test_macro_calendar.py tests/test_macro_series.py tests/test_market_microstructure.py
+        run: python -m py_compile app_v4.py decision_engine.py market_data.py historical_data.py backtest.py market_structure.py chart_patterns.py liquidity_proxies.py candlestick_patterns.py triangle_patterns.py head_shoulders.py support_resistance.py fibonacci_analysis.py macro_calendar.py macro_series.py market_microstructure.py market_regime.py price_action.py cycle_events.py cycle_validation.py scripts/evaluate_btc_cycle_events.py scripts/evaluate_btc_price_action.py scripts/evaluate_btc_chart_patterns.py scripts/evaluate_btc_liquidity_proxies.py scripts/evaluate_btc_candlestick_patterns.py scripts/evaluate_btc_triangle_patterns.py scripts/evaluate_btc_head_shoulders.py scripts/check_macro_calendar.py scripts/check_fred_macro_series.py scripts/check_kraken_microstructure.py scripts/check_kraken_ohlc.py scripts/bootstrap_kraken_btc_history.py scripts/verify_kraken_btc_history.py scripts/evaluate_btc_baseline.py cycle_strategy.py scripts/evaluate_btc_cycle_strategy.py tests/test_cycle_strategy.py tests/test_market_data.py tests/test_cycle_validation.py tests/test_price_action.py tests/test_chart_patterns.py tests/test_liquidity_proxies.py tests/test_candlestick_patterns.py tests/test_triangle_patterns.py tests/test_head_shoulders.py tests/test_support_resistance.py tests/test_fibonacci_analysis.py tests/test_decision_engine.py tests/test_macro_calendar.py tests/test_macro_series.py tests/test_market_microstructure.py
       - name: Run market data unit tests
         run: python -m unittest discover -s tests -v
       - name: Verify committed Kraken BTC historical dataset
@@ -68,6 +69,8 @@ jobs:
         run: python scripts/check_kraken_ohlc.py
       - name: Evaluate fixed BTC baseline on chronological holdout
         run: python scripts/evaluate_btc_baseline.py
+      - name: Evaluate fixed BTC CHOCH cycle strategy
+        run: python scripts/evaluate_btc_cycle_strategy.py
       - name: Evaluate causal BTC cycle-turn events
         run: python scripts/evaluate_btc_cycle_events.py
       - name: Evaluate causal BTC price-action breakouts
