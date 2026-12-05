@@ -168,7 +168,7 @@ https://support.kraken.com/articles/360047124832-downloadable-historical-ohlcvt-
 
 سری‌های فعلی:
 - FEDFUNDS: نرخ مؤثر وجوه فدرال، ماهانه
-- CPIAUCSL: شاخص CPI؛ نرخ تغییر ۱۲ماهه فقط در صورت وجود ۱۳ مشاهده ماهانه محاسبه می‌شود
+- CPIAUCSL: شاخص CPI؛ نرخ تغییر ۱۲ماهه فقط با وجود مشاهده معتبر در همان ماهِ سال قبل محاسبه می‌شود
 - UNRATE: نرخ بیکاری، ماهانه
 - DGS2: بازده اوراق خزانه دوساله، روزانه
 - DTWEXBGS: شاخص گسترده دلار، روزانه
@@ -183,3 +183,11 @@ https://support.kraken.com/articles/360047124832-downloadable-historical-ohlcvt-
 منبع:
 - https://fred.stlouisfed.org/graph/fredgraph.csv
 - https://fred.stlouisfed.org/docs/api/fred/series_observations.html
+
+
+## نتیجه smoke test منابع کلان (2026-12-05)
+
+- FOMC: صفحه رسمی فدرال رزرو از GitHub Actions پاسخ داده و ۹ پنجره جلسه استخراج شده است؛ ساعت تصمیم نرخ از روی روز جلسه حدس زده نمی‌شود.
+- BLS: feed رسمی iCalendar از runner خطای 403 داده است. صفحه ماهانه رسمی روی mirror نیز برای ماه بعدیِ هنوز منتشرنشده 404 می‌دهد. کد اکنون خطای یک ماه را به معنی شکست کل تقویم نمی‌گیرد و فقط ماه‌هایی را که صفحه رسمی‌شان موجود است پردازش می‌کند؛ تاریخ ماه منتشرنشده ساخته نمی‌شود.
+- FRED: حتی با محدودکردن بازه به مشاهدات اخیر و timeout کوتاه، endpoint در GitHub runner timeout شده است. parser و UI اختیاری آماده‌اند، اما تا مشاهده fetch موفق در محیط اجرای واقعی، این داده‌ها باید unavailable تلقی شوند و نباید مبنای تحلیل عددی قرار گیرند.
+- Kraken order book و recent trades: هر دو endpoint در smoke test پاسخ معتبر داده‌اند؛ دفتر سفارش ۱۰۰ سطح و ۱۰۰۰ معامله اخیر parse شده‌اند. این داده لحظه‌ای است و تاریخچه کافی برای ادعای رفتار نهنگ‌ها یا بک‌تست جریان سفارش فراهم نمی‌کند.
