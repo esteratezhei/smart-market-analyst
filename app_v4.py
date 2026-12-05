@@ -4,7 +4,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from cycle_events import detect_structural_turns
+from cycle_events import detect_structural_turns, summarize_turn_intervals
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -157,6 +157,24 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                     + " | زمان آخرین تأیید نزولی: "
                     + ("ثبت نشده" if latest_top is None else tops.index[-1].strftime("%Y-%m-%d %H:%M UTC"))
                 )
+
+            bottom_timing = summarize_turn_intervals(turns, "potential_bottom")
+            top_timing = summarize_turn_intervals(turns, "potential_top")
+            def timing_label(summary):
+                if not summary["sufficient"]:
+                    return "نمونه تاریخی ناکافی"
+                return (
+                    f"{summary['q25_days']:.0f} تا {summary['q75_days']:.0f} روز "
+                    f"(میانه {summary['median_days']:.0f} روز؛ "
+                    f"{summary['interval_count']} فاصله)"
+                )
+            ct1, ct2 = st.columns(2)
+            ct1.metric("فاصله تاریخی سوئینگ‌های کف", timing_label(bottom_timing))
+            ct2.metric("فاصله تاریخی سوئینگ‌های سقف", timing_label(top_timing))
+            st.caption(
+                "بازه‌های زمانی فقط از فاصله سوئینگ‌های تأییدشده تاریخی محاسبه می‌شوند؛ "
+                "تا وقتی نمونه کافی نباشد، تاریخ چرخه بعدی تخمین زده نمی‌شود."
+            )
             st.caption(
                 "این رویدادها تأیید تغییر ساختارند، نه اثبات کف یا سقف چرخه‌ای؛ "
                 "پس از وقوع نیز امکان ادامه روند قبلی وجود دارد."
