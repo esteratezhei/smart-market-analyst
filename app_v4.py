@@ -10,6 +10,7 @@ from chart_patterns import detect_double_patterns
 from triangle_patterns import detect_triangle_patterns
 from liquidity_proxies import detect_liquidity_proxies
 from candlestick_patterns import detect_candlestick_patterns
+from macro_series import FRED_CSV_URL, parse_fred_macro_csv
 from macro_calendar import (
     BLS_CALENDAR_URL, FOMC_CALENDAR_URL, parse_bls_ics, parse_fomc_calendar,
 )
@@ -46,6 +47,20 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
         response.text,
         now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
         days_ahead=45,
+    )
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_fred_macro_context() -> dict:
+    response = requests.get(
+        FRED_CSV_URL,
+        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    return parse_fred_macro_csv(
+        response.text,
+        now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
     )
 
 
@@ -173,6 +188,44 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 f"تعداد کندل کامل: {len(data):,} | "
                 f"آخرین زمان کندل: {data.index[-1].strftime('%Y-%m-%d %H:%M UTC')}"
             )
+
+            with st.expander("شاخص‌های کلان آمریکا — آخرین داده منتشرشده", expanded=False):
+                try:
+                    macro = fetch_fred_macro_context()
+                    macro_ids = ["FEDFUNDS", "CPI_YOY", "UNRATE", "DGS2", "DTWEXBGS"]
+                    labels = st.columns(5)
+                    for column, series_id in zip(labels, macro_ids):
+                        item = macro[series_id]
+                        value = item["value"]
+                        if value is None:
+                            shown = "ناموجود"
+                        elif item["unit"] == "%":
+                            shown = f"{value:.2f}٪"
+                        else:
+                            shown = f"{value:.2f}"
+                        status = "کهنه" if item["status"] == "stale" else (
+                            "موجود" if item["status"] == "fresh" else "ناکافی"
+                        )
+                        column.metric(item["label"], shown, help=f"وضعیت: {status} | تاریخ مشاهده: {item['observation_date']}")
+                    dates = [
+                        f"{macro[k]['label']}: {macro[k]['observation_date'] or 'ناموجود'}"
+                        for k in macro_ids
+                    ]
+                    st.caption(" | ".join(dates))
+                    stale_items = [macro[k]["label"] for k in macro_ids if macro[k]["status"] == "stale"]
+                    missing_items = [macro[k]["label"] for k in macro_ids if macro[k]["status"] == "unavailable"]
+                    if stale_items:
+                        st.warning("داده کهنه: " + "، ".join(stale_items))
+                    if missing_items:
+                        st.warning("داده در دسترس نیست: " + "، ".join(missing_items))
+                    st.markdown(f"[منبع رسمی سری‌های FRED]({FRED_CSV_URL})")
+                    st.caption(
+                        "این مقادیر فقط زمینه کلان‌اند. تاریخ مشاهده با تاریخ انتشار یکسان نیست؛ "
+                        "FRED ممکن است داده‌های تاریخی را بازبینی کند، بنابراین این سری‌ها "
+                        "فعلاً وارد آموزش/آزمون تاریخی یا تولید سیگنال نشده‌اند."
+                    )
+                except Exception as exc:
+                    st.warning(f"سری‌های کلان FRED در دسترس نیستند: {exc}")
 
             with st.expander("تقویم رویدادهای مهم اقتصاد آمریکا", expanded=False):
                 try:
