@@ -11,6 +11,9 @@ from candlestick_patterns import detect_candlestick_patterns
 from macro_calendar import (
     BLS_CALENDAR_URL, FOMC_CALENDAR_URL, parse_bls_ics, parse_fomc_calendar,
 )
+from market_microstructure import (
+    combine_microstructure_snapshot, parse_kraken_order_book, parse_kraken_recent_trades,
+)
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -56,6 +59,29 @@ def fetch_fomc_calendar() -> list[dict[str, str]]:
         response.text,
         now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
         years_ahead=2,
+    )
+
+
+@st.cache_data(ttl=60, show_spinner=False)
+def fetch_microstructure_snapshot() -> dict:
+    depth_response = requests.get(
+        "https://api.kraken.com/0/public/Depth",
+        params={"pair": "XBTUSD", "count": 100},
+        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+        timeout=15,
+    )
+    depth_response.raise_for_status()
+    trades_response = requests.get(
+        "https://api.kraken.com/0/public/Trades",
+        params={"pair": "XBTUSD"},
+        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+        timeout=15,
+    )
+    trades_response.raise_for_status()
+    book = parse_kraken_order_book(depth_response.json())
+    trades = parse_kraken_recent_trades(trades_response.json())
+    return combine_microstructure_snapshot(
+        book, trades, fetched_at=pd.Timestamp.now(tz="UTC").to_pydatetime()
     )
 
 
@@ -321,6 +347,42 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 "این‌ها فقط proxyهای استخراج‌شده از OHLC هستند؛ دفتر سفارش، معاملات اجراشده، "
                 "جریان نهنگ‌ها یا فعالیت نهادی را نشان نمی‌دهند و سیگنال معامله نیستند."
             )
+
+            with st.expander("دفتر سفارش و معاملات اجراشده — Kraken Spot", expanded=False):
+                try:
+                    micro = fetch_microstructure_snapshot()
+                    book = micro["order_book"]
+                    trades = micro["trades"]
+                    m1, m2, m3 = st.columns(3)
+                    m1.metric("فاصله بهترین خرید/فروش", f"{book['spread_bps']:.2f} bps")
+                    m2.metric(
+                        "عدم‌تعادل عمق ۰٫۲۵٪",
+                        f"{book['bands']['0.25%']['imbalance'] * 100:.1f}٪",
+                    )
+                    m3.metric(
+                        "CVD آخرین معاملات",
+                        "داده کهنه" if micro["trades_stale"]
+                        else f"{trades['cvd_btc']:+.3f} BTC",
+                    )
+                    st.caption(
+                        f"عمق خرید/فروش در محدوده ۰٫۱۰٪: "
+                        f"${book['bands']['0.10%']['bid_depth_usd']:,.0f} / "
+                        f"${book['bands']['0.10%']['ask_depth_usd']:,.0f} | "
+                        f"تعداد معاملات نمونه: {trades['trade_count']:,} | "
+                        f"آخرین معامله: {trades['last_trade_at']}"
+                    )
+                    st.caption(
+                        f"زمان دریافت snapshot: {micro['fetched_at']} | "
+                        "CVD فقط بر اساس حداکثر ۱۰۰۰ معامله اخیر همین صرافی است."
+                    )
+                    if micro["trades_stale"]:
+                        st.warning("نمونه معاملات قدیمی است؛ CVD در تصمیم‌گیری قابل استفاده نیست.")
+                except Exception as exc:
+                    st.warning(f"داده دفتر سفارش/معاملات Kraken در دسترس نیست: {exc}")
+                st.caption(
+                    "این داده‌ها snapshot محلی بازار Spot کراکن هستند؛ سفارش‌ها ممکن است لغو شوند، "
+                    "و از آن‌ها نمی‌توان هویت نهنگ یا جریان سرمایه نهادی را نتیجه گرفت."
+                )
 
             candles = detect_candlestick_patterns(raw.tail(300))
             candle_events = candles[candles["candle_patterns"] != ""]
