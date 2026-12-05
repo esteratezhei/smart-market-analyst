@@ -34,10 +34,10 @@ END:VCALENDAR
         self.assertEqual(events[1]["starts_at_utc"], "2026-12-10T13:30:00+00:00")
 
     def test_unfolds_long_summary_and_unescapes_commas(self):
-        payload = """BEGIN:VCALENDAR
+        payload = r"""BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART:20261210T133000Z
-SUMMARY:Consumer Price Index for Urban Consumers\\,
+SUMMARY:Consumer Price Index for Urban Consumers\,
  including seasonal adjustment
 END:VEVENT
 END:VCALENDAR
@@ -111,7 +111,7 @@ END:VCALENDAR
             parse_bls_ics("not a calendar")
         with self.assertRaises(ValueError):
             parse_bls_ics(
-                "BEGIN:VCALENDAR\\nEND:VCALENDAR",
+                "BEGIN:VCALENDAR\nEND:VCALENDAR",
                 now=datetime(2026, 12, 1),
             )
 
