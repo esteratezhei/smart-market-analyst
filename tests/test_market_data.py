@@ -273,22 +273,22 @@ class KrakenArchiveBootstrapTests(unittest.TestCase):
 
 
 
-class ArchiveLiveReconciliationTests(unittest.TestCase):
-    def _frames(self):
-        from historical_data import reconcile_archive_with_live
-        idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
-        archive = pd.DataFrame({
-            "open": [100., 101., 102., 103., 104.],
-            "high": [105., 106., 107., 108., 109.],
-            "low": [99., 100., 101., 102., 103.],
-            "close": [102., 103., 104., 105., 106.],
-            "volume": [10., 11., 12., 13., 14.],
-            "trades": [20., 21., 22., 23., 24.],
-        }, index=idx)
-        live = archive.iloc[2:].copy()
-        live.loc[live.index[-1], "close"] = 107.0
-        return reconcile_archive_with_live, archive, live
+class NormalizedHistoryTests(unittest.TestCase):
+    def test_normalized_history_csv_with_header_loads(self):
+        from io import StringIO
+        from historical_data import load_kraken_history_csv
 
+        csv = StringIO(
+            "time,open,high,low,close,volume,trades\\n"
+            "2026-01-01T00:00:00+00:00,100,110,95,105,12.5,20\\n"
+            "2026-01-01T04:00:00+00:00,105,112,101,108,14.5,22\\n"
+        )
+        frame = load_kraken_history_csv(csv)
+        self.assertEqual(len(frame), 2)
+        self.assertEqual(str(frame.index.tz), "UTC")
+        self.assertEqual(float(frame.iloc[-1]["close"]), 108.0)
+
+class ArchiveLiveReconciliationTests(unittest.TestCase):
     def test_reconciles_matching_overlap_and_prefers_live_rows(self):
         from historical_data import reconcile_archive_with_live
         idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
