@@ -74,7 +74,6 @@ def label_major_turns(
     window and be followed, within the full forward horizon, by at least the
     configured percentage reversal. The label is knowable only in hindsight.
     """
-    _validate_candles(candles)
     for name, value in (
         ("left_window_days", left_window_days),
         ("right_window_days", right_window_days),
@@ -85,6 +84,7 @@ def label_major_turns(
             raise ValueError(f"{name} must be a positive integer.")
     if not math.isfinite(minimum_reversal_pct) or not 0 < minimum_reversal_pct < 1:
         raise ValueError("minimum_reversal_pct must be between 0 and 1.")
+    _validate_candles(candles)
 
     index = candles.index
     highs = candles["high"].astype(float).to_numpy()
