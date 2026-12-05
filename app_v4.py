@@ -40,21 +40,50 @@ st.caption("نسخه ۴ | زیرساخت داده بیت‌کوین — بدون
 SOURCE_URL = "https://api.kraken.com/0/public/OHLC"
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
+def request_with_retry(
+    url: str,
+    *,
+    params: dict | None = None,
+    headers: dict | None = None,
+    timeout: int = 15,
+    attempts: int = 2,
+):
+    """Retry transient public-data failures without hiding a final error."""
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            response = requests.get(
+                url, params=params, headers=headers, timeout=timeout
+            )
+            response.raise_for_status()
+            return response
+        except requests.RequestException as exc:
+            last_error = exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            if status is not None and status < 500 and status != 429:
+                raise
+            if attempt + 1 < attempts:
+                time.sleep(1.0 * (attempt + 1))
+    raise last_error
+
+
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_bls_calendar() -> list[dict[str, str]]:
+def fetch_bls_calendar() -> dict:
     now = pd.Timestamp.now(tz="UTC").to_pydatetime()
     try:
-        response = requests.get(
+        response = request_with_retry(
             BLS_CALENDAR_URL,
             headers={"User-Agent": "SmartMarketAnalyst/4.0"},
             timeout=12,
         )
-        response.raise_for_status()
-        return parse_bls_ics(response.text, now=now, days_ahead=45)
+        return {
+            "events": parse_bls_ics(response.text, now=now, days_ahead=45),
+            "unavailable_months": [],
+            "source_status": "complete",
+        }
     except Exception as ics_error:
-        # The official ICS feed can return 403 from hosted environments.
-        # Use the official BLS mirror's published monthly pages; skip a future
-        # month only when BLS has not published that page yet.
+        # The official ICS feed can be blocked in hosted environments.
+        # Use only published official monthly pages; never infer a missing month.
         start_month = pd.Timestamp(now.year, now.month, 1, tz="UTC")
         end_month = start_month + pd.Timedelta(days=45)
         cursor = start_month
@@ -65,12 +94,11 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
                 year=cursor.year, month=cursor.month
             )
             try:
-                response = requests.get(
+                response = request_with_retry(
                     url,
                     headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
                     timeout=8,
                 )
-                response.raise_for_status()
                 events.extend(
                     parse_bls_schedule_html(response.text, now=now, days_ahead=45)
                 )
@@ -86,17 +114,20 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
                 f"No published upcoming BLS releases found. "
                 f"ICS error: {ics_error}; monthly page errors: {month_failures}."
             )
-        return sorted(unique.values(), key=lambda event: event["starts_at_utc"])
+        return {
+            "events": sorted(unique.values(), key=lambda event: event["starts_at_utc"]),
+            "unavailable_months": month_failures,
+            "source_status": "partial" if month_failures else "complete",
+        }
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_fred_macro_context() -> dict:
-    response = requests.get(
+    response = request_with_retry(
         FRED_CSV_URL,
         headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
-        timeout=12,
+        timeout=20,
     )
-    response.raise_for_status()
     return parse_fred_macro_csv(
         response.text,
         now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
@@ -122,21 +153,19 @@ def fetch_fomc_calendar() -> list[dict[str, str]]:
 def fetch_microstructure_snapshot() -> dict:
     # Respect Kraken's public market-data request cadence.
     time.sleep(1.05)
-    depth_response = requests.get(
+    depth_response = request_with_retry(
         "https://api.kraken.com/0/public/Depth",
         params={"pair": "XBTUSD", "count": 100},
         headers={"User-Agent": "SmartMarketAnalyst/4.0"},
         timeout=15,
     )
-    depth_response.raise_for_status()
     time.sleep(1.05)
-    trades_response = requests.get(
+    trades_response = request_with_retry(
         "https://api.kraken.com/0/public/Trades",
         params={"pair": "XBTUSD"},
         headers={"User-Agent": "SmartMarketAnalyst/4.0"},
         timeout=15,
     )
-    trades_response.raise_for_status()
     book = parse_kraken_order_book(depth_response.json())
     trades = parse_kraken_recent_trades(trades_response.json())
     return combine_microstructure_snapshot(
@@ -147,13 +176,12 @@ def fetch_microstructure_snapshot() -> dict:
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_ohlc(interval: int) -> pd.DataFrame:
     time.sleep(1.05)
-    response = requests.get(
+    response = request_with_retry(
         SOURCE_URL,
         params={"pair": "XBTUSD", "interval": interval},
         headers={"User-Agent": "SmartMarketAnalyst/4.0"},
         timeout=20,
     )
-    response.raise_for_status()
     return parse_kraken_ohlc_payload(response.json())
 
 
@@ -173,7 +201,19 @@ def fetch_combined(interval: int) -> tuple[pd.DataFrame, dict]:
     return reconcile_archive_with_live(archive, live)
 
 
-timeframe_label = st.selectbox("تایم‌فریم", ["4 ساعته", "روزانه", "هفتگی"], index=1)
+timeframe_col, refresh_col = st.columns([3, 1])
+with timeframe_col:
+    timeframe_label = st.selectbox(
+        "تایم‌فریم", ["4 ساعته", "روزانه", "هفتگی"], index=1
+    )
+with refresh_col:
+    if st.button(
+        "تازه‌سازی",
+        width="stretch",
+        help="پاک‌کردن cache و دریافت دوباره داده‌ها از منابع عمومی",
+    ):
+        st.cache_data.clear()
+        st.rerun()
 
 with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین از Kraken..."):
     try:
@@ -268,7 +308,13 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
 
             with st.expander("تقویم رویدادهای مهم اقتصاد آمریکا", expanded=False):
                 try:
-                    upcoming_events = fetch_bls_calendar()
+                    bls_result = fetch_bls_calendar()
+                    upcoming_events = bls_result["events"]
+                    if bls_result["source_status"] == "partial":
+                        st.warning(
+                            "پوشش تقویم BLS ناقص است؛ ماه‌های منتشرنشده یا در دسترس‌نبوده "
+                            "نمایش داده نمی‌شوند."
+                        )
                     if upcoming_events:
                         st.markdown("**انتشارهای BLS در ۴۵ روز آینده**")
                         for event in upcoming_events[:8]:
