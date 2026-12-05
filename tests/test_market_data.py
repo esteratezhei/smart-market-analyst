@@ -214,5 +214,55 @@ class HistoricalArchiveTests(unittest.TestCase):
             load_kraken_ohlcvt_csv(csv)
 
 
+class KrakenArchiveBootstrapTests(unittest.TestCase):
+    def test_bootstrap_extracts_only_btc_4h_and_daily(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from zipfile import ZipFile
+        from scripts.bootstrap_kraken_btc_history import bootstrap_archive
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            archive_path = temp / "sample.zip"
+            row_4h = (
+                "1767225600,100,110,95,105,12.5,20\n"
+                "1767240000,105,112,101,108,14.5,22\n"
+            )
+            row_1d = (
+                "1767225600,100,110,95,105,120.5,200\n"
+                "1767312000,105,112,101,108,140.5,220\n"
+            )
+            with ZipFile(archive_path, "w") as archive:
+                archive.writestr("XBTUSD_240.csv", row_4h)
+                archive.writestr("XBTUSD_1440.csv", row_1d)
+                archive.writestr("ETHUSD_240.csv", row_4h)
+
+            output_dir = temp / "data"
+            metadata = bootstrap_archive(archive_path, output_dir)
+            self.assertEqual(metadata["intervals"]["240"]["rows"], 2)
+            self.assertEqual(metadata["intervals"]["1440"]["rows"], 2)
+            self.assertTrue((output_dir / "btc_4h.csv.gz").exists())
+            self.assertTrue((output_dir / "btc_1d.csv.gz").exists())
+            saved = json.loads(
+                (output_dir / "kraken_btc_history_metadata.json").read_text()
+            )
+            self.assertEqual(saved["pair"], "XBT/USD")
+
+    def test_bootstrap_fails_clearly_if_expected_btc_file_missing(self):
+        import tempfile
+        from pathlib import Path
+        from zipfile import ZipFile
+        from scripts.bootstrap_kraken_btc_history import bootstrap_archive
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp = Path(temp_dir)
+            archive_path = temp / "sample.zip"
+            with ZipFile(archive_path, "w") as archive:
+                archive.writestr("ETHUSD_240.csv", "1767225600,100,110,95,105,1,1\n")
+            with self.assertRaisesRegex(ValueError, "XBTUSD_240.csv"):
+                bootstrap_archive(archive_path, temp / "data")
+
+
 if __name__ == "__main__":
     unittest.main()
