@@ -81,7 +81,7 @@ def evaluate(frame: pd.DataFrame, interval: str) -> dict:
     proxy = detect_liquidity_proxies(frame)
     holdout = frame.index >= HOLDOUT
     usable = np.arange(len(frame)) + max(HORIZONS) < len(frame)
-    selected = holdout.to_numpy() & usable
+    selected = np.asarray(holdout, dtype=bool) & usable
     frame = frame.loc[selected]
     proxy = proxy.loc[selected]
     event_rows = pd.DataFrame(index=frame.index)
