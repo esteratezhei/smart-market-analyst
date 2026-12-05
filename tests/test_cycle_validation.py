@@ -4,6 +4,7 @@ import pandas as pd
 
 from cycle_validation import (
     evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
+    wilson_interval,
 )
 from scripts.evaluate_btc_cycle_events import (
     apply_confirmation_cooldown, filter_predictions_known_by,
@@ -189,6 +190,43 @@ class ConfirmationCooldownTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_confirmation_cooldown(predictions, 30)
 
+
+
+
+class WilsonIntervalTests(unittest.TestCase):
+    def test_interval_is_bounded_and_contains_observed_rate(self):
+        interval = wilson_interval(7, 10)
+        self.assertEqual(len(interval), 2)
+        self.assertLessEqual(interval[0], 0.7)
+        self.assertGreaterEqual(interval[1], 0.7)
+        self.assertGreaterEqual(interval[0], 0.0)
+        self.assertLessEqual(interval[1], 1.0)
+
+    def test_zero_trials_returns_none(self):
+        self.assertIsNone(wilson_interval(0, 0))
+
+    def test_rejects_invalid_counts(self):
+        for successes, trials in ((-1, 4), (5, 4), (1, -1), (1.5, 4)):
+            with self.subTest(successes=successes, trials=trials), self.assertRaises(ValueError):
+                wilson_interval(successes, trials)
+
+    def test_event_metrics_include_precision_and_recall_uncertainty(self):
+        labels = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-01T00:00:00Z", "pivot_price": 100.},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-03-01T00:00:00Z", "pivot_price": 90.},
+        ])
+        predictions = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-02T00:00:00Z",
+             "pivot_price": 101., "reversal_confirmed_at": "2020-01-10T00:00:00Z"},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-06-01T00:00:00Z",
+             "pivot_price": 80., "reversal_confirmed_at": "2020-06-10T00:00:00Z"},
+        ])
+        metrics = evaluate_turn_predictions(
+            predictions, labels, maximum_time_error_days=5
+        )["by_turn_type"]["potential_bottom"]
+        self.assertEqual(metrics["matched"], 1)
+        self.assertEqual(metrics["precision_wilson_95"], wilson_interval(1, 2))
+        self.assertEqual(metrics["recall_wilson_95"], wilson_interval(1, 2))
 
 
 if __name__ == "__main__":
