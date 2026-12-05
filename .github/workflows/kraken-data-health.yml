@@ -77,7 +77,6 @@ jobs:
       - name: Evaluate causal BTC triangle patterns
         run: python scripts/evaluate_btc_triangle_patterns.py
       - name: Smoke check official macro calendars
-        continue-on-error: true
         run: python scripts/check_macro_calendar.py
       - name: Smoke check public FRED macro series
         continue-on-error: true
