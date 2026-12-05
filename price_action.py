@@ -126,10 +126,15 @@ def detect_price_action(
         else:
             state = "گذار / ساختار نامشخص"
 
+        # A breakout is only reported when the prior window supports a
+        # qualified parallel channel; an arbitrary regression envelope is
+        # not enough evidence to label a channel break.
         current_close = closes[end]
-        breakout = "شکست صعودی" if current_close > upper else (
-            "شکست نزولی" if current_close < lower else ""
-        )
+        breakout = ""
+        if channel_valid:
+            breakout = "شکست صعودی" if current_close > upper else (
+                "شکست نزولی" if current_close < lower else ""
+            )
         out.iloc[end, out.columns.get_loc("price_action_state")] = state
         out.iloc[end, out.columns.get_loc("channel_upper")] = upper
         out.iloc[end, out.columns.get_loc("channel_lower")] = lower
