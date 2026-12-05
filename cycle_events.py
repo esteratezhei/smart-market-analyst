@@ -71,3 +71,51 @@ def detect_structural_turns(structure: pd.DataFrame) -> pd.DataFrame:
     if not rows:
         return pd.DataFrame(columns=columns)
     return pd.DataFrame(rows, columns=columns).set_index("reversal_confirmed_at")
+
+
+def summarize_turn_intervals(
+    turns: pd.DataFrame,
+    turn_type: str,
+    *,
+    minimum_intervals: int = 4,
+) -> dict[str, int | float | bool | str]:
+    """Summarize historical pivot spacing; never extrapolate a forecast date."""
+    if turn_type not in ("potential_bottom", "potential_top"):
+        raise ValueError("turn_type must be potential_bottom or potential_top.")
+    if "turn_type" not in turns.columns or "pivot_time" not in turns.columns:
+        raise ValueError("Turning-point data must contain turn_type and pivot_time.")
+    if minimum_intervals < 1:
+        raise ValueError("minimum_intervals must be positive.")
+
+    selected = turns.loc[turns["turn_type"] == turn_type].copy()
+    if selected.empty:
+        return {
+            "sufficient": False,
+            "interval_count": 0,
+            "median_days": float("nan"),
+            "q25_days": float("nan"),
+            "q75_days": float("nan"),
+            "message": "هنوز رویداد کافی ثبت نشده است.",
+        }
+
+    times = pd.to_datetime(selected["pivot_time"], utc=True).dropna().sort_values()
+    intervals = times.diff().dropna().dt.total_seconds() / 86_400.0
+    count = int(len(intervals))
+    if count < minimum_intervals:
+        return {
+            "sufficient": False,
+            "interval_count": count,
+            "median_days": float("nan"),
+            "q25_days": float("nan"),
+            "q75_days": float("nan"),
+            "message": "تعداد چرخه‌های تاریخی برای برآورد بازه زمانی کافی نیست.",
+        }
+
+    return {
+        "sufficient": True,
+        "interval_count": count,
+        "median_days": float(intervals.median()),
+        "q25_days": float(intervals.quantile(0.25)),
+        "q75_days": float(intervals.quantile(0.75)),
+        "message": "فقط توصیف فاصله‌های تاریخی؛ نه پیش‌بینی تاریخ کف یا سقف بعدی.",
+    }
