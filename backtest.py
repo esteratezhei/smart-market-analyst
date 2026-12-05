@@ -43,7 +43,7 @@ def run_long_flat_backtest(
             raise ValueError(f"{name} must be a finite non-negative number.")
 
     prices = candles[["open", "high", "low", "close"]].astype(float)
-    if not prices.map(lambda value: math.isfinite(value)).all().all():
+    if not all(prices[column].map(math.isfinite).all() for column in prices.columns):
         raise ValueError("Candle prices must be finite.")
     if (prices <= 0).any().any():
         raise ValueError("Candle prices must be positive.")
