@@ -90,7 +90,9 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
 
             st.caption(
                 f"تطبیق آرشیو و API: {diagnostics['overlap_rows']:,} کندل مشترک | "
-                f"خطای بیشینه اختلاف عددی: {diagnostics['max_absolute_overlap_error']:.3g} | "
+                f"بیشینه اختلاف قیمت: {diagnostics['max_absolute_overlap_error']:.3g} | "
+                f"اختلاف حجم: {diagnostics['volume_mismatch_rows']} کندل، "
+                f"اختلاف تعداد معاملات: {diagnostics['trade_count_mismatch_rows']} کندل | "
                 f"تعداد کل پس از ادغام: {diagnostics['merged_rows']:,}"
             )
             data = calculate_indicators(raw)
