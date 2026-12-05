@@ -56,6 +56,28 @@ def filter_predictions_known_by(
     return predictions.loc[known].copy()
 
 
+
+def filter_reference_labels_known_by(
+    labels: pd.DataFrame, cutoff: pd.Timestamp
+) -> pd.DataFrame:
+    """Keep only retrospective labels fully confirmed by the evaluation cutoff."""
+    required = {"pivot_time", "label_confirmed_at"}
+    missing = required.difference(labels.columns)
+    if missing:
+        raise ValueError(f"Reference labels are missing maturity columns: {sorted(missing)}")
+    cutoff = pd.Timestamp(cutoff)
+    if cutoff.tzinfo is None:
+        raise ValueError("Evaluation cutoff must be timezone-aware.")
+    pivot_times = pd.to_datetime(labels["pivot_time"], utc=True, errors="raise")
+    confirmation_times = pd.to_datetime(
+        labels["label_confirmed_at"], utc=True, errors="raise"
+    )
+    if pivot_times.isna().any() or confirmation_times.isna().any():
+        raise ValueError("Reference pivot and confirmation times cannot be missing.")
+    cutoff = cutoff.tz_convert("UTC")
+    known = (pivot_times <= cutoff) & (confirmation_times <= cutoff)
+    return labels.loc[known].copy()
+
 def filter_events_by_pivot_window(
     events: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp
 ) -> pd.DataFrame:
@@ -128,6 +150,9 @@ def evaluate_daily_btc() -> dict[str, object]:
     evaluation_cutoff = candles.index[-1] - pd.Timedelta(
         days=LABEL_CONFIG["forward_horizon_days"]
     )
+    # Reference labels are retrospective: exclude any label whose right-window
+    # or forward reversal confirmation was not yet observable at this cutoff.
+    labels = filter_reference_labels_known_by(labels, evaluation_cutoff)
     mature_predictions = filter_predictions_known_by(predictions, evaluation_cutoff)
     censored_predictions = len(predictions) - len(mature_predictions)
     predictions = mature_predictions
@@ -311,10 +336,9 @@ def evaluate_daily_btc() -> dict[str, object]:
     for reversal_pct in (0.20, 0.25, 0.30):
         config = {**LABEL_CONFIG, "minimum_reversal_pct": reversal_pct}
         sensitivity_labels = label_major_turns(candles, **config)
-        sensitivity_labels = sensitivity_labels[
-            pd.to_datetime(sensitivity_labels["pivot_time"], utc=True)
-            <= evaluation_cutoff
-        ]
+        sensitivity_labels = filter_reference_labels_known_by(
+            sensitivity_labels, evaluation_cutoff
+        )
         sensitivity = evaluate_turn_predictions(
             predictions, sensitivity_labels,
             maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
