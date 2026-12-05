@@ -71,6 +71,8 @@ jobs:
         run: python scripts/evaluate_btc_liquidity_proxies.py
       - name: Evaluate causal BTC candlestick patterns
         run: python scripts/evaluate_btc_candlestick_patterns.py
+      - name: Evaluate causal BTC triangle patterns
+        run: python scripts/evaluate_btc_triangle_patterns.py
       - name: Smoke check official macro calendars
         continue-on-error: true
         run: python scripts/check_macro_calendar.py
