@@ -28,6 +28,8 @@ def parse_kraken_ohlc_payload(payload: dict[str, Any]) -> pd.DataFrame:
     columns = ["timestamp", "open", "high", "low", "close", "vwap", "volume", "trades"]
     df = pd.DataFrame(rows, columns=columns)
     df["time"] = pd.to_datetime(df["timestamp"], unit="s", utc=True, errors="coerce")
+    if df["time"].isna().any():
+        raise RuntimeError("Kraken response contains an invalid candle timestamp.")
     for col in OHLCV_COLUMNS:
         df[col] = pd.to_numeric(df[col], errors="coerce")
     df = df.set_index("time").sort_index()
@@ -107,6 +109,8 @@ def validate_ohlcv(
         now = now.tz_convert("UTC")
     last_close_time = df.index[-1] + pd.Timedelta(minutes=interval_minutes)
     age = now - last_close_time
+    if age < -pd.Timedelta(minutes=interval_minutes):
+        errors.append("Latest candle timestamp is unexpectedly in the future.")
     if age > pd.Timedelta(minutes=interval_minutes * 2.5):
         warnings.append(f"Latest closed candle is stale (age: {age}).")
     return errors, warnings
