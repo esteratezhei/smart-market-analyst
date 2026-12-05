@@ -507,5 +507,39 @@ class MarketRegimeTests(unittest.TestCase):
             classify_market_regime(indicators, structure)
 
 
+class StructuralTurnEventTests(unittest.TestCase):
+    def test_choch_events_attach_latest_confirmed_pivot(self):
+        from cycle_events import detect_structural_turns
+        idx = pd.date_range("2026-01-01", periods=5, freq="D", tz="UTC")
+        structure = pd.DataFrame({
+            "structure_event": ["", "", "CHOCH_UP", "", "CHOCH_DOWN"],
+            "swing_high": [float("nan"), 120., float("nan"), float("nan"), float("nan")],
+            "swing_low": [float("nan"), float("nan"), 80., float("nan"), float("nan")],
+            "swing_high_pivot_time": [pd.NaT, idx[0], pd.NaT, pd.NaT, pd.NaT],
+            "swing_low_pivot_time": [pd.NaT, pd.NaT, idx[1], pd.NaT, pd.NaT],
+        }, index=idx)
+        turns = detect_structural_turns(structure)
+        self.assertEqual(len(turns), 2)
+        self.assertEqual(turns.iloc[0]["turn_type"], "potential_bottom")
+        self.assertEqual(float(turns.iloc[0]["pivot_price"]), 80.0)
+        self.assertEqual(turns.iloc[0]["pivot_time"], idx[1])
+        self.assertEqual(turns.iloc[0]["bars_from_pivot_confirmation"], 0)
+        self.assertEqual(turns.iloc[1]["turn_type"], "potential_top")
+        self.assertEqual(float(turns.iloc[1]["pivot_price"]), 120.0)
+
+    def test_ignores_continuation_bos_without_choch(self):
+        from cycle_events import detect_structural_turns
+        idx = pd.date_range("2026-01-01", periods=3, freq="D", tz="UTC")
+        structure = pd.DataFrame({
+            "structure_event": ["", "BOS_UP", "BOS_DOWN"],
+            "swing_high": [float("nan"), 120., float("nan")],
+            "swing_low": [80., float("nan"), float("nan")],
+            "swing_high_pivot_time": [pd.NaT, idx[0], pd.NaT],
+            "swing_low_pivot_time": [idx[0], pd.NaT, pd.NaT],
+        }, index=idx)
+        turns = detect_structural_turns(structure)
+        self.assertTrue(turns.empty)
+
+
 if __name__ == "__main__":
     unittest.main()
