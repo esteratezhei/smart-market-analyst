@@ -1,7 +1,7 @@
 import unittest
 from datetime import datetime, timezone
 
-from macro_calendar import parse_bls_ics
+from macro_calendar import parse_bls_ics, parse_bls_schedule_html
 
 
 class MacroCalendarTests(unittest.TestCase):
@@ -49,6 +49,37 @@ END:VCALENDAR
         )
         self.assertEqual(len(events), 1)
         self.assertIn(",", events[0]["title"])
+
+    def test_parses_official_bls_monthly_html_fallback_and_eastern_time(self):
+        html = """
+        <h1>Schedule of Selected Releases</h1>
+        <table>
+        <tr><td>Tuesday, December 08, 2026 08:30 AM</td><td>Productivity and Costs (R) for Third Quarter 2026</td></tr>
+        <tr><td>Thursday, December 10, 2026 08:30 AM</td><td>Consumer Price Index for November 2026</td></tr>
+        <tr><td>Tuesday, December 15, 2026 08:30 AM</td><td>Producer Price Index for November 2026</td></tr>
+        <tr><td>Friday, December 25, 2026</td><td>Christmas Day</td></tr>
+        </table>
+        NOTE: All times on calendar are Eastern Time.
+        """
+        events = parse_bls_schedule_html(
+            html,
+            now=datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc),
+            days_ahead=20,
+        )
+        self.assertEqual(len(events), 3)
+        self.assertEqual(events[0]["title"], "Productivity and Costs (R) for Third Quarter 2026")
+        self.assertEqual(events[0]["starts_at_utc"], "2026-12-08T13:30:00+00:00")
+        self.assertEqual(events[1]["starts_at_utc"], "2026-12-10T13:30:00+00:00")
+        self.assertEqual(events[2]["title"], "Producer Price Index for November 2026")
+
+    def test_monthly_html_parser_rejects_unrelated_or_malformed_page(self):
+        with self.assertRaises(ValueError):
+            parse_bls_schedule_html("<html><body>not a schedule</body></html>")
+        with self.assertRaises(ValueError):
+            parse_bls_schedule_html(
+                "<h1>Schedule of Selected Releases</h1>",
+                now=datetime(2026, 12, 5),
+            )
 
     def test_parses_future_fomc_meeting_windows_without_inventing_times(self):
         html = """
