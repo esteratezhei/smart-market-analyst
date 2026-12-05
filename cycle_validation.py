@@ -125,7 +125,7 @@ def label_major_turns(
                 "turn_type": "potential_bottom",
                 "pivot_time": pivot_time,
                 "pivot_price": float(lows[i]),
-                "label_confirmed_at": index[hit_offsets[0]],
+                "label_confirmed_at": max(index[local_end], index[hit_offsets[0]]),
             })
 
         if (
@@ -141,7 +141,7 @@ def label_major_turns(
                 "turn_type": "potential_top",
                 "pivot_time": pivot_time,
                 "pivot_price": float(highs[i]),
-                "label_confirmed_at": index[hit_offsets[0]],
+                "label_confirmed_at": max(index[local_end], index[hit_offsets[0]]),
             })
 
     selected = (
@@ -269,6 +269,11 @@ def evaluate_turn_predictions(
         if not frame["pivot_price"].map(math.isfinite).all() or (frame["pivot_price"] <= 0).any():
             raise ValueError("Event pivot prices must be finite and positive.")
 
+    if "label_confirmed_at" in truth.columns:
+        truth["label_confirmed_at"] = pd.to_datetime(
+            truth["label_confirmed_at"], utc=True, errors="raise"
+        )
+
     matched_rows = []
     summary = {}
     tolerance = pd.Timedelta(days=maximum_time_error_days)
@@ -321,6 +326,11 @@ def evaluate_turn_predictions(
                 "signed_confirmation_lag_days": (
                     predicted["reversal_confirmed_at"] - actual["pivot_time"]
                 ).total_seconds() / 86400.0,
+                "prediction_vs_label_confirmation_days": (
+                    (predicted["reversal_confirmed_at"] - actual["label_confirmed_at"])
+                    .total_seconds() / 86400.0
+                    if "label_confirmed_at" in actual.index else None
+                ),
                 "absolute_price_error_pct": abs(
                     float(predicted["pivot_price"]) / float(actual["pivot_price"]) - 1
                 ) * 100.0,
@@ -339,7 +349,7 @@ def evaluate_turn_predictions(
         matched_type = [row for row in matched_rows if row["turn_type"] == turn_type]
 
         def median_or_none(key: str):
-            values = [float(row[key]) for row in matched_type]
+            values = [float(row[key]) for row in matched_type if row[key] is not None]
             return float(pd.Series(values).median()) if values else None
 
         summary[turn_type] = {
@@ -353,6 +363,9 @@ def evaluate_turn_predictions(
             "f1": f1,
             "median_absolute_time_error_days": median_or_none("absolute_time_error_days"),
             "median_signed_confirmation_lag_days": median_or_none("signed_confirmation_lag_days"),
+            "median_prediction_vs_label_confirmation_days": median_or_none(
+                "prediction_vs_label_confirmation_days"
+            ),
             "median_absolute_price_error_pct": median_or_none("absolute_price_error_pct"),
         }
 
@@ -362,6 +375,9 @@ def evaluate_turn_predictions(
         "matches": pd.DataFrame(matched_rows),
         "interpretation": (
             "Reference labels use future prices and are evaluation-only. "
+            "Label confirmation time includes all information required by the "
+            "reference definition. Prediction-vs-label confirmation lag is positive "
+            "when the model confirms later than the reference became knowable. "
             "Matched predictions must be generated causally; metrics do not "
             "establish a tradable edge or calibrated probability."
         ),
