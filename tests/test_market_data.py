@@ -462,7 +462,7 @@ class MarketRegimeTests(unittest.TestCase):
     def test_requires_all_three_bullish_evidence_sources(self):
         from market_regime import classify_market_regime
         indicators, structure = self._inputs(
-            1, [100. + i for i in range(25)], [110.] * 25
+            1, [100. + i for i in range(25)], [130.] * 25
         )
         result = classify_market_regime(indicators, structure)
         self.assertEqual(result["regime"], "گذار یا شواهد مختلط")
