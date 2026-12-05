@@ -15,7 +15,9 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from cycle_events import detect_structural_turns
-from cycle_validation import (\n    evaluate_turn_predictions, label_directional_change_turns, label_major_turns,\n)
+from cycle_validation import (
+    evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
+)
 from historical_data import load_kraken_history_csv
 from market_structure import detect_market_structure
 
