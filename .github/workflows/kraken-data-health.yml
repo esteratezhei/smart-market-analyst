@@ -35,10 +35,12 @@ jobs:
       - name: Install data dependencies
         run: python -m pip install pandas requests
       - name: Compile v4 modules and tests
-        run: python -m py_compile app_v4.py market_data.py historical_data.py backtest.py market_structure.py scripts/check_kraken_ohlc.py scripts/bootstrap_kraken_btc_history.py scripts/verify_kraken_btc_history.py tests/test_market_data.py
+        run: python -m py_compile app_v4.py market_data.py historical_data.py backtest.py market_structure.py scripts/check_kraken_ohlc.py scripts/bootstrap_kraken_btc_history.py scripts/verify_kraken_btc_history.py scripts/evaluate_btc_baseline.py tests/test_market_data.py
       - name: Run market data unit tests
         run: python -m unittest discover -s tests -v
       - name: Verify committed Kraken BTC historical dataset
         run: python scripts/verify_kraken_btc_history.py
       - name: Compare live Kraken candles with historical archive
         run: python scripts/check_kraken_ohlc.py
+      - name: Evaluate fixed BTC baseline on chronological holdout
+        run: python scripts/evaluate_btc_baseline.py
