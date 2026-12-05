@@ -10,6 +10,8 @@ on:
       - "market_data.py"
       - "historical_data.py"
       - "data/**"
+      - "README.md"
+      - "DATA_SOURCE_REVIEW.md"
       - "tests/**"
       - "scripts/**"
       - ".github/workflows/kraken-data-health.yml"
