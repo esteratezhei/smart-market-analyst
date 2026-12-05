@@ -1,0 +1,67 @@
+"""Evaluate causal BTC CHOCH turns against fixed retrospective daily labels.
+
+This is an event-detection diagnostic, not a live signal or optimized strategy.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import sys
+
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from cycle_events import detect_structural_turns
+from cycle_validation import evaluate_turn_predictions, label_major_turns
+from historical_data import load_kraken_history_csv
+from market_structure import detect_market_structure
+
+# Predeclared reference definition; do not tune these on the final evaluation.
+LABEL_CONFIG = {
+    "left_window_days": 45,
+    "right_window_days": 45,
+    "forward_horizon_days": 180,
+    "minimum_reversal_pct": 0.25,
+    "minimum_separation_days": 120,
+}
+STRUCTURE_CONFIG = {"left_bars": 7, "right_bars": 7}
+MAXIMUM_TIME_ERROR_DAYS = 45
+
+
+def evaluate_daily_btc() -> dict[str, object]:
+    candles = load_kraken_history_csv(ROOT / "data" / "btc_1d.csv.gz")
+    structure = detect_market_structure(candles, **STRUCTURE_CONFIG)
+    predictions = detect_structural_turns(structure).reset_index()
+    labels = label_major_turns(candles, **LABEL_CONFIG)
+    result = evaluate_turn_predictions(
+        predictions, labels,
+        maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+    )
+    matches = result.pop("matches")
+    result["matched_events"] = matches.to_dict(orient="records")
+    return {
+        "asset": "BTC",
+        "interval": "1d",
+        "data_rows": len(candles),
+        "data_start_utc": candles.index[0].isoformat(),
+        "data_end_utc": candles.index[-1].isoformat(),
+        "label_definition": LABEL_CONFIG,
+        "causal_prediction_definition": {
+            "event": "CHOCH_UP / CHOCH_DOWN",
+            "structure": STRUCTURE_CONFIG,
+        },
+        "evaluation": result,
+        "release_status": "diagnostic_only_not_a_trading_signal",
+    }
+
+
+def main() -> int:
+    print(json.dumps(evaluate_daily_btc(), indent=2, ensure_ascii=False, allow_nan=False, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
