@@ -38,6 +38,17 @@ class DecisionEngineGateTests(unittest.TestCase):
         self.assertTrue(result["tactical"]["blockers"])
         self.assertTrue(result["cycle"]["blockers"])
 
+    def test_registered_ids_do_not_create_directional_signal_or_probability(self):
+        result = build_decision_snapshot(
+            approved_tactical_strategy_id="registered-research-only",
+            approved_cycle_model_id="registered-cycle-research-only",
+        )
+        self.assertEqual(result["overall_action"], "WAIT")
+        self.assertEqual(result["tactical"]["action"], "REQUIRES_STRATEGY_EXECUTION")
+        self.assertEqual(result["cycle"]["action"], "MODEL_CONTEXT_ONLY")
+        self.assertIsNone(result["probability"])
+        self.assertIsNone(result["trade_levels"])
+
     def test_unapproved_models_are_blocked_even_when_data_is_valid(self):
         result = build_decision_snapshot(
             data_errors=(),
