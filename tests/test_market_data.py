@@ -201,7 +201,7 @@ class HistoricalArchiveTests(unittest.TestCase):
         from io import StringIO
         from historical_data import load_kraken_ohlcvt_csv
 
-        csv = StringIO("1767225600,100,110,95,105,12.5,20.5\\n")
+        csv = StringIO("1767225600,100,110,95,105,12.5,20.5\n")
         with self.assertRaisesRegex(ValueError, "whole numbers"):
             load_kraken_ohlcvt_csv(csv)
 
