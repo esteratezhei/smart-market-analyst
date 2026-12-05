@@ -561,5 +561,30 @@ class StructureBaselineTests(unittest.TestCase):
             structure_long_flat_baseline(structure)
 
 
+class CycleTimingSummaryTests(unittest.TestCase):
+    def test_requires_minimum_historical_intervals(self):
+        from cycle_events import summarize_turn_intervals
+        turns = pd.DataFrame({
+            "turn_type": ["potential_bottom"] * 4,
+            "pivot_time": pd.date_range("2020-01-01", periods=4, freq="90D", tz="UTC"),
+        })
+        result = summarize_turn_intervals(turns, "potential_bottom")
+        self.assertFalse(result["sufficient"])
+        self.assertEqual(result["interval_count"], 3)
+
+    def test_reports_robust_interval_range_when_sample_is_sufficient(self):
+        from cycle_events import summarize_turn_intervals
+        turns = pd.DataFrame({
+            "turn_type": ["potential_bottom"] * 6,
+            "pivot_time": pd.date_range("2020-01-01", periods=6, freq="100D", tz="UTC"),
+        })
+        result = summarize_turn_intervals(turns, "potential_bottom")
+        self.assertTrue(result["sufficient"])
+        self.assertEqual(result["interval_count"], 5)
+        self.assertAlmostEqual(result["median_days"], 100.0)
+        self.assertAlmostEqual(result["q25_days"], 100.0)
+        self.assertAlmostEqual(result["q75_days"], 100.0)
+
+
 if __name__ == "__main__":
     unittest.main()
