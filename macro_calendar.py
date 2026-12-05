@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 BLS_CALENDAR_URL = "https://www.bls.gov/schedule/news_release/bls.ics"
-BLS_SCHEDULE_URL_TEMPLATE = "https://www.bls.gov/schedule/{year}/{month:02d}_sched_list.htm"
+BLS_SCHEDULE_URL_TEMPLATE = "https://blsmon1.bls.gov/schedule/{year}/{month:02d}_sched_list.htm"
 FOMC_CALENDAR_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 RELEVANT_TERMS = (
     "consumer price index", "employment situation", "producer price index",
