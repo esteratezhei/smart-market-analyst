@@ -1,4 +1,5 @@
 from pathlib import Path
+import time
 
 import pandas as pd
 import requests
@@ -64,6 +65,8 @@ def fetch_fomc_calendar() -> list[dict[str, str]]:
 
 @st.cache_data(ttl=60, show_spinner=False)
 def fetch_microstructure_snapshot() -> dict:
+    # Respect Kraken's public market-data request cadence.
+    time.sleep(1.05)
     depth_response = requests.get(
         "https://api.kraken.com/0/public/Depth",
         params={"pair": "XBTUSD", "count": 100},
@@ -71,6 +74,7 @@ def fetch_microstructure_snapshot() -> dict:
         timeout=15,
     )
     depth_response.raise_for_status()
+    time.sleep(1.05)
     trades_response = requests.get(
         "https://api.kraken.com/0/public/Trades",
         params={"pair": "XBTUSD"},
@@ -118,6 +122,7 @@ timeframe_label = st.selectbox("تایم‌فریم", ["4 ساعته", "روزا
 with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین از Kraken..."):
     try:
         raw_4h, diagnostics_4h = fetch_combined(240)
+        time.sleep(1.05)
         raw_daily, diagnostics_daily = fetch_combined(1440)
         raw_weekly = aggregate_complete_utc_weeks(raw_daily)
         timeframe_data = {
