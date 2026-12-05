@@ -1,16 +1,17 @@
 import unittest
 from datetime import datetime, timezone
 
+import pandas as pd
+
 from macro_series import parse_fred_macro_csv
 
 
 class FredMacroSeriesTests(unittest.TestCase):
     def test_parses_latest_series_and_derived_cpi_inflation(self):
         rows = ["observation_date,FEDFUNDS,CPIAUCSL,UNRATE,DGS2,DTWEXBGS"]
-        for month in range(1, 15):
-            date = f"2025-{month:02d}-01"
+        for month, timestamp in enumerate(pd.date_range("2025-01-01", periods=14, freq="MS"), start=1):
             cpi = 300 + month
-            rows.append(f"{date},4.5,{cpi},4.1,4.0,120")
+            rows.append(f"{timestamp:%Y-%m-%d},4.5,{cpi},4.1,4.0,120")
         parsed = parse_fred_macro_csv(
             "\n".join(rows),
             now=datetime(2026, 3, 1, tzinfo=timezone.utc),
