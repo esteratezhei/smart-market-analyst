@@ -458,15 +458,11 @@ def block_bootstrap_turn_metrics(
     tolerance = pd.Timedelta(days=maximum_time_error_days)
     blocks = []
     cursor = start
-    while cursor < end:
-        block_end = min(cursor + block_width, end)
-        # Keep a full matching-tolerance buffer beyond the scored window so
-        # a valid pair cannot be split by the block's scoring boundary.
-        edge_buffer = 2 * tolerance
-        inner_start, inner_end = cursor + edge_buffer, block_end - edge_buffer
-        if inner_start < inner_end:
-            blocks.append((inner_start, inner_end))
-        cursor = block_end
+    # Use equal-length, non-overlapping calendar blocks. Drop the incomplete
+    # tail rather than giving a short final block the same bootstrap weight.
+    while cursor + block_width <= end:
+        blocks.append((cursor, cursor + block_width))
+        cursor += block_width
     if not blocks:
         return {"block_days": block_days, "replicates": 0, "by_turn_type": {}}
 
@@ -499,12 +495,12 @@ def block_bootstrap_turn_metrics(
             # events in its embargoed core. Thus a core event can match its
             # valid counterpart in the buffer without joining adjacent blocks.
             p_core = p_block.loc[
-                (pd.to_datetime(p_block["pivot_time"], utc=True) >= left + 2 * tolerance)
-                & (pd.to_datetime(p_block["pivot_time"], utc=True) < right - 2 * tolerance)
+                (pd.to_datetime(p_block["pivot_time"], utc=True) >= left + tolerance)
+                & (pd.to_datetime(p_block["pivot_time"], utc=True) < right - tolerance)
             ]
             y_core = y_block.loc[
-                (pd.to_datetime(y_block["pivot_time"], utc=True) >= left + 2 * tolerance)
-                & (pd.to_datetime(y_block["pivot_time"], utc=True) < right - 2 * tolerance)
+                (pd.to_datetime(y_block["pivot_time"], utc=True) >= left + tolerance)
+                & (pd.to_datetime(y_block["pivot_time"], utc=True) < right - tolerance)
             ]
             for kind in samples:
                 p_times = set(pd.to_datetime(
