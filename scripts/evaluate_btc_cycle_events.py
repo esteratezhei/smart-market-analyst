@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from cycle_events import detect_structural_turns
+from cycle_latency import summarize_detection_latency
 from cycle_validation import (
     evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
     block_bootstrap_turn_metrics,
@@ -156,6 +157,7 @@ def evaluate_daily_btc() -> dict[str, object]:
     mature_predictions = filter_predictions_known_by(predictions, evaluation_cutoff)
     censored_predictions = len(predictions) - len(mature_predictions)
     predictions = mature_predictions
+    detection_latency = summarize_detection_latency(predictions)
 
     # Independent reference benchmark: close-only directional-change labels.
     # This avoids reusing the symmetric wick-extrema definition above.
@@ -397,6 +399,7 @@ def evaluate_daily_btc() -> dict[str, object]:
             "structure": STRUCTURE_CONFIG,
         },
         "evaluation": result,
+        "detection_latency": detection_latency,
         "chronological_slices": chronological_slices,
         "definition_sensitivity": definition_sensitivity,
         "independent_directional_change_reference": {
