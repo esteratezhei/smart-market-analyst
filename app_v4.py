@@ -8,6 +8,7 @@ from cycle_events import detect_structural_turns, summarize_turn_intervals
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
+from price_action import detect_price_action
 from market_data import (
     aggregate_complete_utc_weeks,
     calculate_indicators,
@@ -133,6 +134,32 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                     f"{events.index[-1].strftime('%Y-%m-%d %H:%M UTC')} تأیید شده است."
                 )
             st.caption("دلایل طبقه‌بندی: " + "؛ ".join(regime["reasons"]))
+
+            price_action = detect_price_action(raw, window=80)
+            latest_action = price_action.iloc[-1]
+            st.subheader("رفتار قیمت: روند، کانال و محدوده")
+            p1, p2, p3 = st.columns(3)
+            p1.metric("وضعیت رفتار قیمت", latest_action["price_action_state"])
+            p2.metric(
+                "شکست محدوده کانال",
+                latest_action["breakout"] if latest_action["breakout"] else "ثبت نشده",
+            )
+            p3.metric(
+                "شیب در پنجره تحلیل",
+                "ناموجود" if pd.isna(latest_action["slope_pct_per_window"])
+                else f"{latest_action['slope_pct_per_window']:.2f}٪",
+            )
+            if pd.notna(latest_action["channel_upper"]) and pd.notna(latest_action["channel_lower"]):
+                st.caption(
+                    f"مرز بالایی کانال برآوردی: ${latest_action['channel_upper']:,.2f} | "
+                    f"مرز پایینی: ${latest_action['channel_lower']:,.2f} | "
+                    f"R² برازش: {latest_action['fit_r_squared']:.2f} | "
+                    f"تماس سقف/کف: {int(latest_action['upper_touches'])}/{int(latest_action['lower_touches'])}"
+                )
+            st.caption(
+                "کانال از ۸۰ کندل بسته‌شده قبلی برازش می‌شود و کندل جاری فقط برای بررسی شکست "
+                "با مرز پیش‌بینی‌شده مقایسه می‌شود؛ این خروجی توصیفی است و سیگنال معامله نیست."
+            )
 
             turns = detect_structural_turns(structure)
             bottoms = turns[turns["turn_type"] == "potential_bottom"]
