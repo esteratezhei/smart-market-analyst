@@ -30,6 +30,19 @@ class LiquidityProxyTests(unittest.TestCase):
         self.assertAlmostEqual(result["liquidity_level"].iloc[18], 110.1, places=5)
         self.assertLess(result["pool_confirmed_at"].iloc[18], frame.index[18])
 
+    def test_detects_equal_low_sweep(self):
+        frame = candles()
+        frame.loc[frame.index[6], "low"] = 100.0
+        frame.loc[frame.index[14], "low"] = 100.2
+        frame.loc[frame.index[18], ["open", "high", "low", "close"]] = [
+            105.0, 105.5, 99.0, 101.0
+        ]
+        result = detect_liquidity_proxies(
+            frame, left_bars=2, right_bars=2, pool_tolerance_atr=0.6
+        )
+        self.assertEqual(result["liquidity_event"].iloc[18], "SELL_SIDE_SWEEP")
+        self.assertAlmostEqual(result["liquidity_level"].iloc[18], 100.1, places=5)
+
     def test_swept_pool_is_not_reused_without_a_new_pivot_pair(self):
         frame = candles()
         frame.loc[frame.index[6], "high"] = 110.0
