@@ -142,3 +142,24 @@ def ema_trend_baseline(candles_with_indicators: pd.DataFrame) -> pd.Series:
         candles_with_indicators["EMA50"] > candles_with_indicators["EMA200"]
     ).astype(float)
     return target.where(ready, 0.0).rename("target_exposure")
+
+def structure_long_flat_baseline(structure: pd.DataFrame) -> pd.Series:
+    """Convert close-confirmed BOS/CHOCH events into a causal spot long/flat baseline."""
+    if "structure_event" not in structure.columns:
+        raise ValueError("Structure data must contain structure_event.")
+    if structure.empty or not isinstance(structure.index, pd.DatetimeIndex):
+        raise ValueError("Structure must be a non-empty time-indexed DataFrame.")
+    if structure.index.tz is None or not structure.index.is_monotonic_increasing:
+        raise ValueError("Structure timestamps must be timezone-aware and ascending.")
+    if structure.index.has_duplicates:
+        raise ValueError("Duplicate structure timestamps are not allowed.")
+
+    state = 0.0
+    exposure: list[float] = []
+    for event in structure["structure_event"]:
+        if event in ("BOS_UP", "CHOCH_UP"):
+            state = 1.0
+        elif event in ("BOS_DOWN", "CHOCH_DOWN"):
+            state = 0.0
+        exposure.append(state)
+    return pd.Series(exposure, index=structure.index, name="structure_target_exposure")
