@@ -1,1 +1,0 @@
-One-time request to bootstrap the verified Kraken BTC/USD 4h and daily historical dataset. This marker is intentionally retained to prevent accidental repeat downloads.
