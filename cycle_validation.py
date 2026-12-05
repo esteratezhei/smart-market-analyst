@@ -499,12 +499,12 @@ def block_bootstrap_turn_metrics(
             # events in its embargoed core. Thus a core event can match its
             # valid counterpart in the buffer without joining adjacent blocks.
             p_core = p_block.loc[
-                (pd.to_datetime(p_block["pivot_time"], utc=True) >= left + tolerance)
-                & (pd.to_datetime(p_block["pivot_time"], utc=True) < right - tolerance)
+                (pd.to_datetime(p_block["pivot_time"], utc=True) >= left + 2 * tolerance)
+                & (pd.to_datetime(p_block["pivot_time"], utc=True) < right - 2 * tolerance)
             ]
             y_core = y_block.loc[
-                (pd.to_datetime(y_block["pivot_time"], utc=True) >= left + tolerance)
-                & (pd.to_datetime(y_block["pivot_time"], utc=True) < right - tolerance)
+                (pd.to_datetime(y_block["pivot_time"], utc=True) >= left + 2 * tolerance)
+                & (pd.to_datetime(y_block["pivot_time"], utc=True) < right - 2 * tolerance)
             ]
             for kind in samples:
                 p_times = set(pd.to_datetime(
@@ -518,17 +518,24 @@ def block_bootstrap_turn_metrics(
                     if not matches.empty
                     else pd.DataFrame(columns=["prediction_pivot_time", "label_pivot_time"])
                 )
-                matched_p = sum(
-                    pd.Timestamp(value) in p_times
-                    for value in kind_matches["prediction_pivot_time"]
+                matched_p_times = set(pd.to_datetime(
+                    kind_matches["prediction_pivot_time"], utc=True
+                ))
+                matched_y_times = set(pd.to_datetime(
+                    kind_matches["label_pivot_time"], utc=True
+                ))
+                # A pair crossing the scored-core boundary is censored, not
+                # counted as a false positive/negative or a true positive.
+                tp = sum(
+                    pd.Timestamp(pair.prediction_pivot_time) in p_times
+                    and pd.Timestamp(pair.label_pivot_time) in y_times
+                    for pair in kind_matches.itertuples(index=False)
                 )
-                matched_y = sum(
-                    pd.Timestamp(value) in y_times
-                    for value in kind_matches["label_pivot_time"]
-                )
-                totals[kind]["tp"] += matched_p
-                totals[kind]["fp"] += len(p_times) - matched_p
-                totals[kind]["fn"] += len(y_times) - matched_y
+                censored_p = len(p_times.intersection(matched_p_times)) - tp
+                censored_y = len(y_times.intersection(matched_y_times)) - tp
+                totals[kind]["tp"] += tp
+                totals[kind]["fp"] += len(p_times) - tp - censored_p
+                totals[kind]["fn"] += len(y_times) - tp - censored_y
         for kind, counts in totals.items():
             precision_den = counts["tp"] + counts["fp"]
             recall_den = counts["tp"] + counts["fn"]
