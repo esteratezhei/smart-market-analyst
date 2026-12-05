@@ -74,6 +74,10 @@ def validate_ohlcv(
 ) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     warnings: list[str] = []
+    if interval_minutes <= 0:
+        return ["Candle interval must be positive."], warnings
+    if not isinstance(df.index, pd.DatetimeIndex) or df.index.tz is None:
+        return ["Candle timestamps must be timezone-aware datetime values."], warnings
     if df.empty:
         return ["No closed candles received."], warnings
 
@@ -119,7 +123,7 @@ def validate_ohlcv(
     if age < -pd.Timedelta(minutes=interval_minutes):
         errors.append("Latest candle timestamp is unexpectedly in the future.")
     if age > pd.Timedelta(minutes=interval_minutes * 2.5):
-        warnings.append(f"Latest closed candle is stale (age: {age}).")
+        errors.append(f"Latest closed candle is stale (age: {age}); analysis is blocked.")
     return errors, warnings
 
 
