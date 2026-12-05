@@ -56,3 +56,5 @@ jobs:
         run: python scripts/evaluate_btc_chart_patterns.py
       - name: Evaluate causal BTC liquidity proxies
         run: python scripts/evaluate_btc_liquidity_proxies.py
+      - name: Evaluate causal BTC candlestick patterns
+        run: python scripts/evaluate_btc_candlestick_patterns.py
