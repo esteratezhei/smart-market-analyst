@@ -6,6 +6,7 @@ directional signal or substitute event calendars for point-in-time data.
 from __future__ import annotations
 
 from datetime import date, datetime, time, timedelta, timezone
+from html import unescape as html_unescape
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
