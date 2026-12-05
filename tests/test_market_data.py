@@ -375,10 +375,10 @@ class BacktestCoreTests(unittest.TestCase):
         signal = pd.Series([0., 0., 0., 0.], index=candles.index)
         ledger, _ = run_long_flat_backtest(
             candles, signal, fee_bps=0, slippage_bps=0,
-            initial_position=1, previous_close=100.0,
+            initial_position=1, previous_close=90.0,
         )
         self.assertEqual(list(ledger["position"]), [1., 0., 0., 0.])
-        self.assertAlmostEqual(float(ledger.iloc[0]["gap_return"]), 0.1)
+        self.assertAlmostEqual(float(ledger.iloc[0]["gap_return"]), 100.0 / 90.0 - 1.0)
 
     def test_oos_first_open_charges_cost_when_initial_signal_changes_position(self):
         from backtest import run_long_flat_backtest
