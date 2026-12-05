@@ -170,7 +170,8 @@ def evaluate_daily_btc() -> dict[str, object]:
         },
         "evaluation": result,
         "chronological_slices": chronological_slices,
-        "definition_sensitivity": definition_sensitivity,\n        "cooldown_sensitivity": cooldown_sensitivity,
+        "definition_sensitivity": definition_sensitivity,
+        "cooldown_sensitivity": cooldown_sensitivity,
         "release_status": "diagnostic_only_not_a_trading_signal",
     }
 
