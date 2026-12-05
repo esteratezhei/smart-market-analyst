@@ -273,5 +273,59 @@ class KrakenArchiveBootstrapTests(unittest.TestCase):
 
 
 
+class ArchiveLiveReconciliationTests(unittest.TestCase):
+    def _frames(self):
+        from historical_data import reconcile_archive_with_live
+        idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
+        archive = pd.DataFrame({
+            "open": [100., 101., 102., 103., 104.],
+            "high": [105., 106., 107., 108., 109.],
+            "low": [99., 100., 101., 102., 103.],
+            "close": [102., 103., 104., 105., 106.],
+            "volume": [10., 11., 12., 13., 14.],
+            "trades": [20., 21., 22., 23., 24.],
+        }, index=idx)
+        live = archive.iloc[2:].copy()
+        live.loc[live.index[-1], "close"] = 107.0
+        return reconcile_archive_with_live, archive, live
+
+    def test_reconciles_matching_overlap_and_prefers_live_rows(self):
+        from historical_data import reconcile_archive_with_live
+        idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
+        frame = pd.DataFrame({
+            "open": [100.,101.,102.,103.,104.], "high": [105.,106.,107.,108.,109.],
+            "low": [99.,100.,101.,102.,103.], "close": [102.,103.,104.,105.,106.],
+            "volume": [10.,11.,12.,13.,14.], "trades": [20.,21.,22.,23.,24.],
+        }, index=idx)
+        live = frame.iloc[2:].copy()
+        live.loc[live.index[-1], "close"] = 106.5
+        merged, info = reconcile_archive_with_live(frame, live)
+        self.assertEqual(len(merged), 5)
+        self.assertEqual(float(merged.iloc[-1]["close"]), 106.5)
+        self.assertEqual(info["overlap_rows"], 3)
+
+    def test_rejects_mismatched_overlap(self):
+        from historical_data import reconcile_archive_with_live
+        idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
+        frame = pd.DataFrame({
+            "open": [100.]*5, "high": [105.]*5, "low": [95.]*5,
+            "close": [101.]*5, "volume": [10.]*5, "trades": [20.]*5,
+        }, index=idx)
+        live = frame.iloc[2:].copy()
+        live.iloc[0, live.columns.get_loc("close")] = 103.
+        with self.assertRaisesRegex(ValueError, "overlap mismatch"):
+            reconcile_archive_with_live(frame, live)
+
+    def test_requires_minimum_overlap(self):
+        from historical_data import reconcile_archive_with_live
+        idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
+        frame = pd.DataFrame({
+            "open": [100.]*5, "high": [105.]*5, "low": [95.]*5,
+            "close": [101.]*5, "volume": [10.]*5, "trades": [20.]*5,
+        }, index=idx)
+        with self.assertRaisesRegex(ValueError, "Insufficient"):
+            reconcile_archive_with_live(frame, frame.iloc[:2])
+
+
 if __name__ == "__main__":
     unittest.main()
