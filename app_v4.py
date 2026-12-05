@@ -51,25 +51,30 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
         response.raise_for_status()
         return parse_bls_ics(response.text, now=now, days_ahead=45)
     except Exception as ics_error:
-        # The official ICS feed can return 403 from some hosted environments.
-        # Fall back to the official BLS month-list HTML pages; never invent dates.
+        # The official ICS feed can return 403 from hosted environments.
+        # Use the official BLS mirror's published monthly pages; skip a future
+        # month only when BLS has not published that page yet.
         start_month = pd.Timestamp(now.year, now.month, 1, tz="UTC")
         end_month = start_month + pd.Timedelta(days=45)
         cursor = start_month
         events: list[dict[str, str]] = []
+        month_failures: list[str] = []
         while cursor <= end_month:
             url = BLS_SCHEDULE_URL_TEMPLATE.format(
                 year=cursor.year, month=cursor.month
             )
-            response = requests.get(
-                url,
-                headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
-                timeout=12,
-            )
-            response.raise_for_status()
-            events.extend(
-                parse_bls_schedule_html(response.text, now=now, days_ahead=45)
-            )
+            try:
+                response = requests.get(
+                    url,
+                    headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
+                    timeout=8,
+                )
+                response.raise_for_status()
+                events.extend(
+                    parse_bls_schedule_html(response.text, now=now, days_ahead=45)
+                )
+            except Exception as exc:
+                month_failures.append(f"{cursor.year}-{cursor.month:02d}: {exc}")
             cursor = cursor + pd.DateOffset(months=1)
         unique = {
             (event["starts_at_utc"], event["title"]): event
@@ -77,8 +82,8 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
         }
         if not unique:
             raise RuntimeError(
-                f"No upcoming BLS releases found via official calendar fallback "
-                f"(ICS error: {ics_error})."
+                f"No published upcoming BLS releases found. "
+                f"ICS error: {ics_error}; monthly page errors: {month_failures}."
             )
         return sorted(unique.values(), key=lambda event: event["starts_at_utc"])
 
