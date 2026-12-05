@@ -460,7 +460,10 @@ def block_bootstrap_turn_metrics(
     cursor = start
     while cursor < end:
         block_end = min(cursor + block_width, end)
-        inner_start, inner_end = cursor + tolerance, block_end - tolerance
+        # Keep a full matching-tolerance buffer beyond the scored window so
+        # a valid pair cannot be split by the block's scoring boundary.
+        edge_buffer = 2 * tolerance
+        inner_start, inner_end = cursor + edge_buffer, block_end - edge_buffer
         if inner_start < inner_end:
             blocks.append((inner_start, inner_end))
         cursor = block_end
