@@ -35,10 +35,11 @@ def main() -> None:
         raise AssertionError(
             "Dashboard could not load/reconcile market data: " + " | ".join(errors)
         )
-    if not any("WAIT" in message for message in errors):
+    decision_messages = [str(item.value) for item in app.info] + [str(item.value) for item in app.warning]
+    if not any("WAIT" in message for message in decision_messages):
         raise AssertionError(
             "Expected the conservative WAIT decision gate to be visible; "
-            f"rendered errors were: {errors!r}"
+            f"rendered messages were: {decision_messages!r}"
         )
 
     print("PASS: Streamlit V4 dashboard rendered with live/reconciled data.")
