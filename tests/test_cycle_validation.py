@@ -5,7 +5,9 @@ import pandas as pd
 from cycle_validation import (
     evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
 )
-from scripts.evaluate_btc_cycle_events import apply_confirmation_cooldown
+from scripts.evaluate_btc_cycle_events import (
+    apply_confirmation_cooldown, filter_predictions_known_by,
+)
 
 
 class MajorTurnLabelTests(unittest.TestCase):
@@ -119,6 +121,28 @@ class TurnEvaluationTests(unittest.TestCase):
         self.assertEqual(top["missed_reference_turns"], 1)
         self.assertIsNone(top["median_absolute_price_error_pct"])
 
+
+
+class PredictionMaturityTests(unittest.TestCase):
+    def test_requires_pivot_and_reversal_confirmation_before_cutoff(self):
+        predictions = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-05T00:00:00Z",
+             "pivot_price": 100., "reversal_confirmed_at": "2020-01-10T00:00:00Z"},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-05T00:00:00Z",
+             "pivot_price": 101., "reversal_confirmed_at": "2020-01-20T00:00:00Z"},
+            {"turn_type": "potential_top", "pivot_time": "2020-01-16T00:00:00Z",
+             "pivot_price": 110., "reversal_confirmed_at": "2020-01-17T00:00:00Z"},
+        ])
+        result = filter_predictions_known_by(
+            predictions, pd.Timestamp("2020-01-15T00:00:00Z")
+        )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["pivot_price"], 100.)
+
+    def test_rejects_timezone_naive_cutoff(self):
+        predictions = pd.DataFrame(columns=["pivot_time", "reversal_confirmed_at"])
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            filter_predictions_known_by(predictions, pd.Timestamp("2020-01-15"))
 
 
 class ConfirmationCooldownTests(unittest.TestCase):
