@@ -70,6 +70,21 @@ class TurnEvaluationTests(unittest.TestCase):
         self.assertEqual(bottom["median_absolute_time_error_days"], 4.0)
         self.assertEqual(bottom["median_signed_confirmation_lag_days"], 9.0)
 
+    def test_matching_maximizes_valid_pairs_before_minimizing_error(self):
+        labels = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-02T00:00:00Z", "pivot_price": 100.},
+            {"turn_type": "potential_bottom", "pivot_time": "2019-12-29T00:00:00Z", "pivot_price": 100.},
+        ])
+        predictions = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-01T00:00:00Z",
+             "pivot_price": 100., "reversal_confirmed_at": "2020-01-10T00:00:00Z"},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-05T00:00:00Z",
+             "pivot_price": 100., "reversal_confirmed_at": "2020-01-12T00:00:00Z"},
+        ])
+        result = evaluate_turn_predictions(predictions, labels, maximum_time_error_days=3)
+        bottom = result["by_turn_type"]["potential_bottom"]
+        self.assertEqual(bottom["matched"], 2)
+
     def test_unmatched_events_have_no_fabricated_error_metrics(self):
         labels = pd.DataFrame([
             {"turn_type": "potential_top", "pivot_time": "2020-01-01T00:00:00Z", "pivot_price": 100.},
