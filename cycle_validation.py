@@ -168,12 +168,12 @@ def label_directional_change_turns(
     *,
     reversal_pct: float = 0.25,
 ) -> pd.DataFrame:
-    """Build an independent close-only directional-change reference series.
+    """Build independent close-only directional-change reference labels.
 
-    A pivot is recorded only after a subsequent close reverses by the
-    configured fraction from the running extreme. This is retrospective
-    evaluation data, never a live signal. Unlike label_major_turns, it does
-    not use a symmetric local-extrema window or wick prices.
+    Initial movement only establishes direction; the first boundary pivot is
+    censored because data before the sample is unknown. Subsequent pivots are
+    recorded only after a close reverses by the configured fraction. This is
+    retrospective evaluation data, never a live signal.
     """
     if not math.isfinite(reversal_pct) or not 0 < reversal_pct < 1:
         raise ValueError("reversal_pct must be between 0 and 1.")
@@ -195,22 +195,13 @@ def label_directional_change_turns(
                 high_idx = i
             rise = price >= closes[low_idx] * (1 + reversal_pct)
             fall = price <= closes[high_idx] * (1 - reversal_pct)
-            if rise and (not fall or i - low_idx >= i - high_idx):
-                rows.append({
-                    "turn_type": "potential_bottom",
-                    "pivot_time": index[low_idx],
-                    "pivot_price": float(closes[low_idx]),
-                    "label_confirmed_at": index[i],
-                })
+            if rise and fall:
+                # A single OHLC bar cannot reveal the order of both moves.
+                low_idx = high_idx = i
+            elif rise:
                 direction = 1
                 high_idx = i
             elif fall:
-                rows.append({
-                    "turn_type": "potential_top",
-                    "pivot_time": index[high_idx],
-                    "pivot_price": float(closes[high_idx]),
-                    "label_confirmed_at": index[i],
-                })
                 direction = -1
                 low_idx = i
         elif direction == 1:
