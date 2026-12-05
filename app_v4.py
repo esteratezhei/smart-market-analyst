@@ -5,6 +5,7 @@ import requests
 import streamlit as st
 
 from cycle_events import detect_structural_turns, summarize_turn_intervals
+from chart_patterns import detect_double_patterns
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -159,6 +160,55 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.caption(
                 "کانال از ۸۰ کندل بسته‌شده قبلی برازش می‌شود و کندل جاری فقط برای بررسی شکست "
                 "با مرز پیش‌بینی‌شده مقایسه می‌شود؛ این خروجی توصیفی است و سیگنال معامله نیست."
+            )
+
+            patterns = detect_double_patterns(raw.tail(500), left_bars=3, right_bars=3)
+            latest_pattern = patterns.iloc[-1]
+            pattern_events = patterns[patterns["pattern_event"] != ""]
+            recent_pattern_event = (
+                pattern_events.iloc[-1]
+                if not pattern_events.empty
+                and patterns.index.get_loc(pattern_events.index[-1]) >= len(patterns) - 100
+                else None
+            )
+            st.subheader("الگوهای کلاسیک: سقف و کف دوقلو")
+            if latest_pattern["pattern_state"] != "بدون الگوی تأییدشده":
+                st.write(latest_pattern["pattern_state"])
+                q1, q2, q3 = st.columns(3)
+                q1.metric(
+                    "خط گردن",
+                    "ناموجود" if pd.isna(latest_pattern["neckline"])
+                    else f"${latest_pattern['neckline']:,.2f}",
+                )
+                q2.metric(
+                    "هدف اندازه‌گیری‌شده",
+                    "ناموجود" if pd.isna(latest_pattern["measured_target"])
+                    else f"${latest_pattern['measured_target']:,.2f}",
+                )
+                q3.metric(
+                    "سطح ابطال",
+                    "ناموجود" if pd.isna(latest_pattern["invalidation_level"])
+                    else f"${latest_pattern['invalidation_level']:,.2f}",
+                )
+                st.caption(
+                    f"سوئینگ دوم: {latest_pattern['second_pivot_time']} | "
+                    f"زمان تأیید سوئینگ دوم: {latest_pattern['second_pivot_confirmed_at']}"
+                )
+            elif recent_pattern_event is not None:
+                st.write(
+                    f"{recent_pattern_event['pattern_state']} — "
+                    f"زمان شکست تأییدشده: {pattern_events.index[-1]}"
+                )
+                st.caption(
+                    f"خط گردن: ${recent_pattern_event['neckline']:,.2f} | "
+                    f"هدف اندازه‌گیری‌شده: ${recent_pattern_event['measured_target']:,.2f} | "
+                    f"سطح ابطال: ${recent_pattern_event['invalidation_level']:,.2f}"
+                )
+            else:
+                st.write("در داده‌های اخیر الگوی دوقلوی معتبر و تکمیل‌شده‌ای ثبت نشده است.")
+            st.caption(
+                "الگو فقط پس از تأیید سوئینگ دوم و بسته‌شدن قیمت آن‌سوی خط گردن تکمیل می‌شود؛ "
+                "این تشخیص هنوز توصیفی است و سیگنال خریدوفروش محسوب نمی‌شود."
             )
 
             turns = detect_structural_turns(structure)
