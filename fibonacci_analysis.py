@@ -36,6 +36,10 @@ def calculate_fibonacci_context(
     prices = candles[["high", "low", "close"]].astype(float)
     if not np.isfinite(prices.to_numpy()).all() or (prices <= 0).any().any():
         raise ValueError("Prices must be finite and positive.")
+    if (prices["high"] < prices[["low", "close"]].max(axis=1)).any():
+        raise ValueError("Invalid candle high relationship.")
+    if (prices["low"] > prices[["high", "close"]].min(axis=1)).any():
+        raise ValueError("Invalid candle low relationship.")
 
     output = pd.DataFrame(index=candles.index)
     output["swing_direction"] = ""
@@ -99,7 +103,7 @@ def calculate_fibonacci_context(
 
         # Pivots confirmed on this candle are available only from the next one.
         high_pivot = structure["swing_high"].iloc[i]
-        if pd.notna(high_pivot):
+        if pd.notna(high_pivot) and pd.notna(structure["swing_high_pivot_time"].iloc[i]):
             pivots.append({
                 "kind": "H", "i": int(candles.index.get_loc(
                     structure["swing_high_pivot_time"].iloc[i]
@@ -108,7 +112,7 @@ def calculate_fibonacci_context(
                 "time": pd.Timestamp(structure["swing_high_pivot_time"].iloc[i]),
             })
         low_pivot = structure["swing_low"].iloc[i]
-        if pd.notna(low_pivot):
+        if pd.notna(low_pivot) and pd.notna(structure["swing_low_pivot_time"].iloc[i]):
             pivots.append({
                 "kind": "L", "i": int(candles.index.get_loc(
                     structure["swing_low_pivot_time"].iloc[i]
