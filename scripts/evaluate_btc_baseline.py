@@ -53,7 +53,7 @@ def evaluate(interval: str, filename: str) -> dict[str, object]:
         benchmark_signal,
         fee_bps=FEE_BPS,
         slippage_bps=SLIPPAGE_BPS,
-        initial_position=1,
+        initial_position=0,
         initial_signal=1,
         previous_close=previous_close,
     )
