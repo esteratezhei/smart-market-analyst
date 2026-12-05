@@ -17,6 +17,7 @@ def run_long_flat_backtest(
     fee_bps: float = 10.0,
     slippage_bps: float = 5.0,
     initial_position: int = 0,
+    previous_close: float | None = None,
 ) -> tuple[pd.DataFrame, dict[str, float | int | str]]:
     """Backtest a close-generated 0/1 exposure using next-open execution.
 
@@ -41,6 +42,10 @@ def run_long_flat_backtest(
         raise ValueError("Only spot long/flat exposure values 0 and 1 are supported.")
     if initial_position not in (0, 1):
         raise ValueError("initial_position must be 0 or 1.")
+    if previous_close is not None and (
+        not math.isfinite(previous_close) or previous_close <= 0
+    ):
+        raise ValueError("previous_close must be finite and positive when supplied.")
     for name, value in (("fee_bps", fee_bps), ("slippage_bps", slippage_bps)):
         if not math.isfinite(value) or value < 0:
             raise ValueError(f"{name} must be a finite non-negative number.")
@@ -60,10 +65,13 @@ def run_long_flat_backtest(
     signal = target_exposure.astype(float)
     position = signal.shift(1).fillna(float(initial_position))
     previous_position = position.shift(1).fillna(float(initial_position))
-    previous_close = prices["close"].shift(1)
+    prior_close_series = prices["close"].shift(1)
+    if previous_close is not None:
+        prior_close_series.iloc[0] = float(previous_close)
 
-    gap_return = previous_position * (prices["open"] / previous_close - 1.0)
-    gap_return.iloc[0] = 0.0
+    gap_return = previous_position * (prices["open"] / prior_close_series - 1.0)
+    if previous_close is None:
+        gap_return.iloc[0] = 0.0
     intrabar_return = position * (prices["close"] / prices["open"] - 1.0)
     turnover = (position - previous_position).abs()
     cost_rate = (fee_bps + slippage_bps) / 10_000.0
