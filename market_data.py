@@ -49,6 +49,12 @@ def aggregate_complete_utc_weeks(
         now = now.tz_convert("UTC")
 
     week_start = daily.index.normalize() - pd.to_timedelta(daily.index.day_of_week, unit="D")
+    complete_starts = []
+    for start, group in daily.groupby(week_start, sort=True):
+        expected_days = pd.date_range(start, periods=7, freq="D", tz="UTC")
+        actual_days = group.index.normalize()
+        if len(group) == 7 and actual_days.equals(expected_days):
+            complete_starts.append(start)
     weekly = daily.groupby(week_start).agg(
         open=("open", "first"),
         high=("high", "max"),
@@ -57,6 +63,7 @@ def aggregate_complete_utc_weeks(
         volume=("volume", "sum"),
         trades=("trades", "sum"),
     )
+    weekly = weekly.loc[weekly.index.isin(complete_starts)]
     return weekly.loc[(weekly.index + pd.Timedelta(days=7)) <= now]
 
 
