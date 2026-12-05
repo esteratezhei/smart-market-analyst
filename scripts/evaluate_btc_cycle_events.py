@@ -159,6 +159,14 @@ def evaluate_daily_btc() -> dict[str, object]:
         maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
         block_days=365, replicates=200, seed=20261205,
     )
+    result["temporal_block_bootstrap_sensitivity"] = {
+        str(block_days): block_bootstrap_turn_metrics(
+            predictions, labels,
+            maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+            block_days=block_days, replicates=200, seed=20261205,
+        )
+        for block_days in (180, 730)
+    }
     result["evaluation_cutoff_utc"] = evaluation_cutoff.isoformat()
     matches = result.pop("matches")
     result["matched_events"] = matches.to_dict(orient="records")
