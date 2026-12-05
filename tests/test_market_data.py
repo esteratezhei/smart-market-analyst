@@ -379,6 +379,7 @@ class BacktestCoreTests(unittest.TestCase):
         )
         self.assertEqual(list(ledger["position"]), [1., 0., 0., 0.])
         self.assertAlmostEqual(float(ledger.iloc[0]["gap_return"]), 100.0 / 90.0 - 1.0)
+        self.assertEqual(ledger.iloc[0]["turnover"], 0.0)
 
     def test_oos_first_open_charges_cost_when_initial_signal_changes_position(self):
         from backtest import run_long_flat_backtest
@@ -391,6 +392,7 @@ class BacktestCoreTests(unittest.TestCase):
         self.assertEqual(float(ledger.iloc[0]["position"]), 0.0)
         self.assertEqual(float(ledger.iloc[0]["turnover"]), 1.0)
         self.assertAlmostEqual(float(ledger.iloc[0]["cost"]), 0.0015)
+        self.assertEqual(int(_["exits"]), 1)
 
     def test_transaction_costs_reduce_equity(self):
         from backtest import run_long_flat_backtest
