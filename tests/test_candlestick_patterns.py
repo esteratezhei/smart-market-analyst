@@ -28,7 +28,7 @@ class CandlestickPatternTests(unittest.TestCase):
     def test_detects_hammer_with_prior_downtrend_context(self):
         frame = base_frame()
         frame.loc[frame.index[20], ["open", "high", "low", "close"]] = [
-            105.0, 105.1, 102.5, 105.4
+            105.0, 105.5, 102.5, 105.4
         ]
         result = detect_candlestick_patterns(frame)
         self.assertIn("HAMMER", result["candle_patterns"].iloc[20])
