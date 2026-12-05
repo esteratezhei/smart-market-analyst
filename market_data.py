@@ -48,7 +48,7 @@ def aggregate_complete_utc_weeks(
     else:
         now = now.tz_convert("UTC")
 
-    week_start = daily.index.normalize() - pd.to_timedelta(daily.index.weekday, unit="D")
+    week_start = daily.index.normalize() - pd.to_timedelta(daily.index.day_of_week, unit="D")
     weekly = daily.groupby(week_start).agg(
         open=("open", "first"),
         high=("high", "max"),
