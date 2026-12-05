@@ -47,6 +47,23 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(float(weekly.iloc[0]["volume"]), 7.0)
         self.assertEqual(float(weekly.iloc[0]["high"]), 116.0)
 
+    def test_weekly_aggregation_excludes_past_weeks_with_missing_days(self):
+        idx = pd.date_range("2026-01-05", periods=15, freq="D", tz="UTC")
+        idx = idx.delete(3)
+        daily = pd.DataFrame(
+            {
+                "open": [100.] * len(idx), "high": [110.] * len(idx),
+                "low": [90.] * len(idx), "close": [105.] * len(idx),
+                "volume": [1.] * len(idx), "trades": [10.] * len(idx),
+            },
+            index=idx,
+        )
+        weekly = aggregate_complete_utc_weeks(
+            daily, now=pd.Timestamp("2026-01-26T00:00:00Z")
+        )
+        self.assertNotIn(pd.Timestamp("2026-01-05T00:00:00Z"), weekly.index)
+        self.assertIn(pd.Timestamp("2026-01-12T00:00:00Z"), weekly.index)
+
     def test_validation_detects_invalid_ohlc(self):
         idx = pd.date_range("2026-01-01", periods=2, freq="D", tz="UTC")
         frame = pd.DataFrame(
