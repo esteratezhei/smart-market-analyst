@@ -487,19 +487,44 @@ def block_bootstrap_turn_metrics(
         }
         for block_index in (rng.randrange(len(blocks)) for _ in range(len(blocks))):
             left, right = blocks[block_index]
-            p_block = pred.loc[(pred["_pivot_utc"] >= left) & (pred["_pivot_utc"] < right)].drop(
-                columns=["_pivot_utc"]
-            )
-            y_block = truth.loc[(truth["_pivot_utc"] >= left) & (truth["_pivot_utc"] < right)].drop(
-                columns=["_pivot_utc"]
-            )
-            metrics = evaluate_turn_predictions(
+            p_mask = (pred["_pivot_utc"] >= left) & (pred["_pivot_utc"] < right)
+            y_mask = (truth["_pivot_utc"] >= left) & (truth["_pivot_utc"] < right)
+            p_block = pred.loc[p_mask].drop(columns=["_pivot_utc"])
+            y_block = truth.loc[y_mask].drop(columns=["_pivot_utc"])
+            scored = evaluate_turn_predictions(
                 p_block, y_block, maximum_time_error_days=maximum_time_error_days
-            )["by_turn_type"]
-            for kind, values in metrics.items():
-                totals[kind]["tp"] += int(values["matched"])
-                totals[kind]["fp"] += int(values["false_positives"])
-                totals[kind]["fn"] += int(values["missed_reference_turns"])
+            )
+            matches = scored["matches"]
+            # Match on the full block (including edge buffers), but count only
+            # events in its embargoed core. Thus a core event can match its
+            # valid counterpart in the buffer without joining adjacent blocks.
+            p_core = p_block.loc[
+                (pd.to_datetime(p_block["pivot_time"], utc=True) >= left + tolerance)
+                & (pd.to_datetime(p_block["pivot_time"], utc=True) < right - tolerance)
+            ]
+            y_core = y_block.loc[
+                (pd.to_datetime(y_block["pivot_time"], utc=True) >= left + tolerance)
+                & (pd.to_datetime(y_block["pivot_time"], utc=True) < right - tolerance)
+            ]
+            for kind in samples:
+                p_times = set(pd.to_datetime(
+                    p_core.loc[p_core["turn_type"] == kind, "pivot_time"], utc=True
+                ))
+                y_times = set(pd.to_datetime(
+                    y_core.loc[y_core["turn_type"] == kind, "pivot_time"], utc=True
+                ))
+                kind_matches = matches.loc[matches["turn_type"] == kind]
+                matched_p = sum(
+                    pd.Timestamp(value) in p_times
+                    for value in kind_matches["prediction_pivot_time"]
+                )
+                matched_y = sum(
+                    pd.Timestamp(value) in y_times
+                    for value in kind_matches["label_pivot_time"]
+                )
+                totals[kind]["tp"] += matched_p
+                totals[kind]["fp"] += len(p_times) - matched_p
+                totals[kind]["fn"] += len(y_times) - matched_y
         for kind, counts in totals.items():
             precision_den = counts["tp"] + counts["fp"]
             recall_den = counts["tp"] + counts["fn"]
