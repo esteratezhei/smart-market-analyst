@@ -93,3 +93,7 @@
 - [استخراج انتخابی تاریخچه BTC از آرشیو Kraken](scripts/bootstrap_kraken_btc_history.py)
 
 **قاعده نگهداری:** نسخه ۳ فعلاً فقط نسخه پشتیبان است؛ پس از آماده‌شدن و تأیید نسخه ۴، درباره حذف یا نگهداری نهایی آن تصمیم می‌گیریم.
+
+
+### Cycle strategy research gate
+A fixed causal CHOCH-only long/flat candidate is evaluated separately from descriptive turn detection. It enters after confirmed CHOCH_UP and exits after confirmed CHOCH_DOWN, with next-open execution, fees/slippage, chronological holdout and five walk-forward folds. It is research-only; no live BUY/SELL is enabled unless the strategy demonstrates robust net edge.
