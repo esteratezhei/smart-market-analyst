@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 from typing import IO
 
+import numpy as np
 import pandas as pd
 
 ARCHIVE_COLUMNS = [
@@ -87,12 +88,15 @@ def reconcile_archive_with_live(
     rtol: float = 1e-8,
     atol: float = 1e-10,
 ) -> tuple[pd.DataFrame, dict[str, int | float | str]]:
-    """Compare overlapping archive/API candles, then prefer live rows.
+    """Compare overlapping candles and prefer live rows after price validation.
 
-    All seven OHLCVT fields are compared. Any material disagreement fails
-    closed instead of silently choosing one source.
+    OHLC disagreements fail closed. Volume and trade-count differences are
+    measured and reported, not silently treated as price corruption: Kraken's
+    archive and public OHLC endpoint can revise/aggregate these fields
+    differently. The live row wins for all fields inside the overlap.
     """
     required = ["open", "high", "low", "close", "volume", "trades"]
+    price_columns = ["open", "high", "low", "close"]
     for label, frame in (("archive", archive), ("live", live)):
         if frame.empty:
             raise ValueError(f"{label} dataset is empty.")
@@ -103,6 +107,10 @@ def reconcile_archive_with_live(
             raise ValueError(f"{label} timestamps must be timezone-aware.")
         if not frame.index.is_monotonic_increasing or frame.index.has_duplicates:
             raise ValueError(f"{label} timestamps must be unique and ascending.")
+        for column in required:
+            values = pd.to_numeric(frame[column], errors="coerce")
+            if values.isna().any() or not np.isfinite(values.to_numpy(dtype=float)).all():
+                raise ValueError(f"{label} contains invalid values in {column}.")
 
     common = archive.index.intersection(live.index)
     if len(common) < min_overlap:
@@ -113,24 +121,30 @@ def reconcile_archive_with_live(
 
     left = archive.loc[common, required].astype(float)
     right = live.loc[common, required].astype(float)
-    mismatches: list[str] = []
-    max_abs_error = 0.0
-    for column in required:
+    price_mismatches: list[str] = []
+    max_price_error = 0.0
+    for column in price_columns:
         a = left[column].to_numpy()
         b = right[column].to_numpy()
-        if column == "trades":
-            bad = a != b
-        else:
-            bad = ~__import__("numpy").isclose(a, b, rtol=rtol, atol=atol)
+        bad = ~np.isclose(a, b, rtol=rtol, atol=atol)
         if bad.any():
             first = common[int(bad.argmax())]
-            mismatches.append(f"{column} at {first.isoformat()}")
+            price_mismatches.append(f"{column} at {first.isoformat()}")
         if len(a):
-            max_abs_error = max(max_abs_error, float(abs(a - b).max()))
+            max_price_error = max(max_price_error, float(np.abs(a - b).max()))
 
-    if mismatches:
+    volume_bad = ~np.isclose(
+        left["volume"].to_numpy(), right["volume"].to_numpy(),
+        rtol=rtol, atol=atol,
+    )
+    trade_bad = left["trades"].to_numpy() != right["trades"].to_numpy()
+    volume_relative_errors = (
+        np.abs(left["volume"].to_numpy() - right["volume"].to_numpy())
+        / np.maximum(np.abs(left["volume"].to_numpy()), 1e-12)
+    )
+    if price_mismatches:
         raise ValueError(
-            "Archive/API overlap mismatch: " + "; ".join(mismatches[:5])
+            "Archive/API OHLC overlap mismatch: " + "; ".join(price_mismatches[:5])
         )
 
     combined = pd.concat([archive[required], live[required]]).sort_index()
@@ -140,7 +154,13 @@ def reconcile_archive_with_live(
         "live_rows": len(live),
         "overlap_rows": len(common),
         "merged_rows": len(combined),
-        "max_absolute_overlap_error": max_abs_error,
+        "max_absolute_overlap_error": max_price_error,
+        "max_volume_relative_error_pct": (
+            float(volume_relative_errors.max() * 100.0)
+            if len(volume_relative_errors) else 0.0
+        ),
+        "volume_mismatch_rows": int(volume_bad.sum()),
+        "trade_count_mismatch_rows": int(trade_bad.sum()),
         "archive_last_utc": archive.index[-1].isoformat(),
         "live_first_utc": live.index[0].isoformat(),
         "live_last_utc": live.index[-1].isoformat(),
