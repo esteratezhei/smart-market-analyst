@@ -32,6 +32,9 @@ class LiquidityProxyTests(unittest.TestCase):
 
     def test_detects_three_candle_fvg_only_at_third_close(self):
         frame = candles()
+        frame.loc[frame.index[13], ["open", "high", "low", "close"]] = [
+            100.5, 101.0, 99.5, 100.0
+        ]
         frame.loc[frame.index[15], ["open", "high", "low", "close"]] = [
             102.2, 103.0, 102.0, 102.8
         ]
