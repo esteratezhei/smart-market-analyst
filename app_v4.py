@@ -135,7 +135,7 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 )
             st.caption("دلایل طبقه‌بندی: " + "؛ ".join(regime["reasons"]))
 
-            price_action = detect_price_action(raw, window=80)
+            price_action = detect_price_action(raw.tail(81), window=80)
             latest_action = price_action.iloc[-1]
             st.subheader("رفتار قیمت: روند، کانال و محدوده")
             p1, p2, p3 = st.columns(3)
