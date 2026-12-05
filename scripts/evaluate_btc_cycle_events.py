@@ -307,10 +307,40 @@ def evaluate_daily_btc() -> dict[str, object]:
                     "reference_turns": len(period_labels),
                     "by_turn_type": period_eval["by_turn_type"],
                 }
+            # Matching tolerance is a material modelling choice for slow
+            # macro turns. Report a predeclared range on the untouched
+            # chronological holdout; do not select the best tolerance.
+            holdout_predictions = filter_events_by_pivot_window(
+                scale_turns, holdout_start,
+                evaluation_cutoff + pd.Timedelta(nanoseconds=1),
+            )
+            holdout_labels = filter_events_by_pivot_window(
+                major_labels, holdout_start,
+                evaluation_cutoff + pd.Timedelta(nanoseconds=1),
+            )
+            holdout_cutoff = evaluation_cutoff
+            holdout_predictions = filter_predictions_known_by(
+                holdout_predictions, holdout_cutoff
+            )
+            holdout_labels = holdout_labels[
+                pd.to_datetime(holdout_labels["label_confirmed_at"], utc=True)
+                <= holdout_cutoff
+            ]
+            tolerance_sensitivity = {}
+            for tolerance_days in (45, 90, 180):
+                tolerance_eval = evaluate_turn_predictions(
+                    holdout_predictions, holdout_labels,
+                    maximum_time_error_days=tolerance_days,
+                )
+                tolerance_sensitivity[str(tolerance_days)] = {
+                    "maximum_time_error_days": tolerance_days,
+                    "by_turn_type": tolerance_eval["by_turn_type"],
+                }
             scale_results[str(swing_bars)] = {
                 "predictions": len(scale_turns),
                 "by_turn_type": scale_eval["by_turn_type"],
                 "chronological_periods": period_metrics,
+                "holdout_time_tolerance_sensitivity": tolerance_sensitivity,
             }
         major_cycle_sensitivity[f"{int(reversal_pct * 100)}pct"] = {
             "reference_turns": len(major_labels),
