@@ -91,6 +91,7 @@ def fetch_microstructure_snapshot() -> dict:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_ohlc(interval: int) -> pd.DataFrame:
+    time.sleep(1.05)
     response = requests.get(
         SOURCE_URL,
         params={"pair": "XBTUSD", "interval": interval},
@@ -122,7 +123,6 @@ timeframe_label = st.selectbox("تایم‌فریم", ["4 ساعته", "روزا
 with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین از Kraken..."):
     try:
         raw_4h, diagnostics_4h = fetch_combined(240)
-        time.sleep(1.05)
         raw_daily, diagnostics_daily = fetch_combined(1440)
         raw_weekly = aggregate_complete_utc_weeks(raw_daily)
         timeframe_data = {
