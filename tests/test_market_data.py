@@ -138,17 +138,14 @@ class MarketDataTests(unittest.TestCase):
         self.assertTrue(any("duplicate" in item.lower() for item in errors))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class HistoricalArchiveTests(unittest.TestCase):
     def test_headerless_kraken_archive_csv_loads_as_utc(self):
         from io import StringIO
         from historical_data import load_kraken_ohlcvt_csv
 
         csv = StringIO(
-            "1767225600,100,110,95,105,12.5,20\\n"
-            "1767312000,105,112,101,108,14.5,22\\n"
+            "1767225600,100,110,95,105,12.5,20\n"
+            "1767312000,105,112,101,108,14.5,22\n"
         )
         frame = load_kraken_ohlcvt_csv(csv)
         self.assertEqual(len(frame), 2)
@@ -160,8 +157,8 @@ class HistoricalArchiveTests(unittest.TestCase):
         from historical_data import load_kraken_ohlcvt_csv
 
         csv = StringIO(
-            "1767225600,100,110,95,105,12.5,20\\n"
-            "1767225600,105,112,101,108,14.5,22\\n"
+            "1767225600,100,110,95,105,12.5,20\n"
+            "1767225600,105,112,101,108,14.5,22\n"
         )
         with self.assertRaisesRegex(ValueError, "duplicate"):
             load_kraken_ohlcvt_csv(csv)
@@ -170,7 +167,7 @@ class HistoricalArchiveTests(unittest.TestCase):
         from io import StringIO
         from historical_data import load_kraken_ohlcvt_csv
 
-        csv = StringIO("1767225600,100,99,95,105,12.5,20\\n")
+        csv = StringIO("1767225600,100,99,95,105,12.5,20\n")
         with self.assertRaisesRegex(ValueError, "high"):
             load_kraken_ohlcvt_csv(csv)
 
@@ -179,8 +176,8 @@ class HistoricalArchiveTests(unittest.TestCase):
         from historical_data import load_kraken_ohlcvt_csv
 
         csv = StringIO(
-            "1767225600,100,110,95,105,12.5,20\\n"
-            "1767398400,105,112,101,108,14.5,22\\n"
+            "1767225600,100,110,95,105,12.5,20\n"
+            "1767398400,105,112,101,108,14.5,22\n"
         )
         frame = load_kraken_ohlcvt_csv(csv)
         self.assertEqual(len(frame), 2)
@@ -193,8 +190,21 @@ class HistoricalArchiveTests(unittest.TestCase):
         from historical_data import load_kraken_ohlcvt_csv
 
         csv = StringIO(
-            "1767312000,100,110,95,105,12.5,20\\n"
-            "1767225600,105,112,101,108,14.5,22\\n"
+            "1767312000,100,110,95,105,12.5,20\n"
+            "1767225600,105,112,101,108,14.5,22\n"
         )
         with self.assertRaisesRegex(ValueError, "ascending"):
             load_kraken_ohlcvt_csv(csv)
+
+
+    def test_archive_loader_rejects_fractional_trade_count(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO("1767225600,100,110,95,105,12.5,20.5\\n")
+        with self.assertRaisesRegex(ValueError, "whole numbers"):
+            load_kraken_ohlcvt_csv(csv)
+
+
+if __name__ == "__main__":
+    unittest.main()
