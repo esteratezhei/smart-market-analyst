@@ -415,3 +415,130 @@ def evaluate_turn_predictions(
             "establish a tradable edge or calibrated probability."
         ),
     }
+
+def block_bootstrap_turn_metrics(
+    predictions: pd.DataFrame,
+    labels: pd.DataFrame,
+    *,
+    maximum_time_error_days: int = 45,
+    block_days: int = 365,
+    replicates: int = 200,
+    seed: int = 20261205,
+) -> dict[str, object]:
+    """Estimate event-metric uncertainty by resampling contiguous time blocks.
+
+    Each sampled block is scored independently, preventing matches across
+    artificial bootstrap joins. A matching-tolerance embargo at each block
+    edge avoids treating truncated boundary events as complete. Percentile
+    intervals describe temporal-sample sensitivity, not forecast probability.
+    """
+    import random
+
+    if not isinstance(block_days, int) or block_days <= 2 * maximum_time_error_days:
+        raise ValueError("block_days must exceed twice the matching tolerance.")
+    if not isinstance(replicates, int) or replicates < 1:
+        raise ValueError("replicates must be a positive integer.")
+    if not isinstance(seed, int):
+        raise ValueError("seed must be an integer.")
+    required_pred = {"turn_type", "pivot_time", "pivot_price", "reversal_confirmed_at"}
+    required_labels = {"turn_type", "pivot_time", "pivot_price"}
+    if required_pred.difference(predictions.columns) or required_labels.difference(labels.columns):
+        raise ValueError("Predictions or labels are missing required event columns.")
+    if predictions.empty and labels.empty:
+        return {"block_days": block_days, "replicates": 0, "by_turn_type": {}}
+
+    pred_times = pd.to_datetime(predictions["pivot_time"], utc=True, errors="raise")
+    label_times = pd.to_datetime(labels["pivot_time"], utc=True, errors="raise")
+    all_times = pd.concat([pred_times, label_times], ignore_index=True).dropna()
+    if all_times.empty:
+        raise ValueError("At least one event timestamp is required.")
+    start = all_times.min().floor("D")
+    end = all_times.max().ceil("D") + pd.Timedelta(days=1)
+    block_width = pd.Timedelta(days=block_days)
+    tolerance = pd.Timedelta(days=maximum_time_error_days)
+    blocks = []
+    cursor = start
+    while cursor < end:
+        block_end = min(cursor + block_width, end)
+        inner_start, inner_end = cursor + tolerance, block_end - tolerance
+        if inner_start < inner_end:
+            blocks.append((inner_start, inner_end))
+        cursor = block_end
+    if not blocks:
+        return {"block_days": block_days, "replicates": 0, "by_turn_type": {}}
+
+    pred = predictions.copy()
+    truth = labels.copy()
+    pred["_pivot_utc"] = pred_times
+    truth["_pivot_utc"] = label_times
+    rng = random.Random(seed)
+    samples = {
+        kind: {"precision": [], "recall": []}
+        for kind in ("potential_bottom", "potential_top")
+    }
+
+    for _ in range(replicates):
+        totals = {
+            kind: {"tp": 0, "fp": 0, "fn": 0}
+            for kind in samples
+        }
+        for block_index in (rng.randrange(len(blocks)) for _ in range(len(blocks))):
+            left, right = blocks[block_index]
+            p_block = pred.loc[(pred["_pivot_utc"] >= left) & (pred["_pivot_utc"] < right)].drop(
+                columns=["_pivot_utc"]
+            )
+            y_block = truth.loc[(truth["_pivot_utc"] >= left) & (truth["_pivot_utc"] < right)].drop(
+                columns=["_pivot_utc"]
+            )
+            metrics = evaluate_turn_predictions(
+                p_block, y_block, maximum_time_error_days=maximum_time_error_days
+            )["by_turn_type"]
+            for kind, values in metrics.items():
+                totals[kind]["tp"] += int(values["matched"])
+                totals[kind]["fp"] += int(values["false_positives"])
+                totals[kind]["fn"] += int(values["missed_reference_turns"])
+        for kind, counts in totals.items():
+            precision_den = counts["tp"] + counts["fp"]
+            recall_den = counts["tp"] + counts["fn"]
+            if precision_den:
+                samples[kind]["precision"].append(counts["tp"] / precision_den)
+            if recall_den:
+                samples[kind]["recall"].append(counts["tp"] / recall_den)
+
+    def percentile(values: list[float], probability: float):
+        if not values:
+            return None
+        ordered = sorted(values)
+        position = (len(ordered) - 1) * probability
+        lower = int(math.floor(position))
+        upper = int(math.ceil(position))
+        if lower == upper:
+            return round(ordered[lower], 6)
+        fraction = position - lower
+        return round(ordered[lower] * (1 - fraction) + ordered[upper] * fraction, 6)
+
+    output = {}
+    for kind, metrics in samples.items():
+        output[kind] = {}
+        for metric, values in metrics.items():
+            output[kind][metric] = (
+                percentile(values, 0.5),
+                percentile(values, 0.025),
+                percentile(values, 0.975),
+            )
+        output[kind]["valid_precision_replicates"] = len(metrics["precision"])
+        output[kind]["valid_recall_replicates"] = len(metrics["recall"])
+        output[kind]["interval_format"] = "median, percentile_2.5%, percentile_97.5%"
+    return {
+        "block_days": block_days,
+        "replicates_requested": replicates,
+        "seed": seed,
+        "blocks_available": len(blocks),
+        "matching_edge_embargo_days": maximum_time_error_days,
+        "by_turn_type": output,
+        "interpretation": (
+            "Contiguous time-block resampling diagnostic. It addresses some "
+            "temporal clustering but remains sensitive to block length, event "
+            "definitions and small samples; intervals are not forecast probabilities."
+        ),
+    }
