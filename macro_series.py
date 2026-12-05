@@ -10,7 +10,7 @@ import pandas as pd
 
 FRED_CSV_URL = (
     "https://fred.stlouisfed.org/graph/fredgraph.csv"
-    "?id=FEDFUNDS,CPIAUCSL,UNRATE,DGS2,DTWEXBGS"
+    "?id=FEDFUNDS,CPIAUCSL,UNRATE,DGS2,DTWEXBGS&cosd=2023-01-01"
 )
 
 SERIES = {
