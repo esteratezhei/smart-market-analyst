@@ -7,6 +7,7 @@ market history, generate signals, or validate predictive performance.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import math
 import sys
 
 import requests
@@ -45,6 +46,8 @@ def check_interval(interval: int) -> None:
             raise RuntimeError(f"Malformed OHLC row for interval {interval}m")
         ts = int(row[0])
         o, h, low, close, volume = map(float, (row[1], row[2], row[3], row[4], row[6]))
+        if not all(math.isfinite(value) for value in (o, h, low, close, volume)):
+            raise RuntimeError(f"Non-finite OHLCV value in interval {interval}m")
         if min(o, h, low, close) <= 0 or volume < 0:
             raise RuntimeError(f"Invalid price/volume in interval {interval}m")
         if h < max(o, low, close) or low > min(o, h, close):
