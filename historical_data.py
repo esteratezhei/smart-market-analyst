@@ -169,8 +169,9 @@ def load_kraken_history_csv(source: str | Path | IO[str] | IO[bytes]) -> pd.Data
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
     if frame[OUTPUT_COLUMNS].isna().any().any():
         raise ValueError("Normalized history contains missing or non-numeric fields.")
-    if not frame[OUTPUT_COLUMNS].map(lambda col: col.map(math.isfinite)).all().all():
-        raise ValueError("Normalized history contains non-finite values.")
+    for column in OUTPUT_COLUMNS:
+        if not frame[column].map(math.isfinite).all():
+            raise ValueError(f"Normalized history contains non-finite values in {column}.")
     prices = frame[["open", "high", "low", "close"]]
     if (prices <= 0).any().any():
         raise ValueError("Normalized history contains non-positive prices.")
