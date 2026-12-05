@@ -154,6 +154,18 @@ def label_major_turns(
             minimum_days=minimum_separation_days,
         )
     )
+    # Candidate clustering chooses the most extreme pivot within a
+    # minimum-separation window. That choice is not fully knowable until every
+    # candidate that could join the cluster has completed its own forward
+    # label horizon. Use a conservative maturity bound for the selected label.
+    for row in selected:
+        cluster_resolution = (
+            row["pivot_time"]
+            + pd.Timedelta(days=minimum_separation_days + forward_horizon_days)
+        )
+        row["label_confirmed_at"] = max(
+            row["label_confirmed_at"], cluster_resolution
+        )
     columns = ["turn_type", "pivot_time", "pivot_price", "label_confirmed_at"]
     if not selected:
         return pd.DataFrame(columns=columns)
