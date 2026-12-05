@@ -8,6 +8,7 @@ from cycle_events import detect_structural_turns, summarize_turn_intervals
 from chart_patterns import detect_double_patterns
 from liquidity_proxies import detect_liquidity_proxies
 from candlestick_patterns import detect_candlestick_patterns
+from macro_calendar import BLS_CALENDAR_URL, parse_bls_ics
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -25,6 +26,21 @@ st.caption("نسخه ۴ | زیرساخت داده بیت‌کوین — بدون
 
 SOURCE_URL = "https://api.kraken.com/0/public/OHLC"
 DATA_DIR = Path(__file__).resolve().parent / "data"
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_bls_calendar() -> list[dict[str, str]]:
+    response = requests.get(
+        BLS_CALENDAR_URL,
+        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    return parse_bls_ics(
+        response.text,
+        now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
+        days_ahead=45,
+    )
+
 
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_ohlc(interval: int) -> pd.DataFrame:
@@ -108,6 +124,26 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 f"تعداد کندل کامل: {len(data):,} | "
                 f"آخرین زمان کندل: {data.index[-1].strftime('%Y-%m-%d %H:%M UTC')}"
             )
+
+            with st.expander("تقویم رویدادهای مهم اقتصاد آمریکا — BLS", expanded=False):
+                try:
+                    upcoming_events = fetch_bls_calendar()
+                    if upcoming_events:
+                        for event in upcoming_events[:8]:
+                            event_time = pd.Timestamp(event["starts_at_utc"]).strftime(
+                                "%Y-%m-%d %H:%M UTC"
+                            )
+                            st.write(f"**{event['title']}** — {event_time}")
+                    else:
+                        st.write("در ۴۵ روز آینده رویداد مهم BLS در تقویم ثبت‌شده یافت نشد.")
+                    st.caption(
+                        "منبع: تقویم رسمی BLS؛ زمان‌ها به UTC تبدیل شده‌اند. "
+                        "این بخش فقط هشدار زمان انتشار است، نه پیش‌بینی اثر داده. "
+                        "تقویم FOMC/BEA و مقادیر سری‌های کلان هنوز متصل نیستند."
+                    )
+                    st.markdown(f"[تقویم رسمی BLS]({BLS_CALENDAR_URL})")
+                except Exception as exc:
+                    st.warning(f"تقویم BLS در دسترس نیست: {exc}")
 
             structure = detect_market_structure(raw, left_bars=3, right_bars=3)
             regime = classify_market_regime(data, structure)
