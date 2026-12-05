@@ -7,6 +7,7 @@ import streamlit as st
 
 from cycle_events import detect_structural_turns, summarize_turn_intervals
 from chart_patterns import detect_double_patterns
+from triangle_patterns import detect_triangle_patterns
 from liquidity_proxies import detect_liquidity_proxies
 from candlestick_patterns import detect_candlestick_patterns
 from macro_calendar import (
@@ -312,6 +313,33 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.caption(
                 "الگو فقط پس از تأیید سوئینگ دوم و بسته‌شدن قیمت آن‌سوی خط گردن تکمیل می‌شود؛ "
                 "این تشخیص هنوز توصیفی است و سیگنال خریدوفروش محسوب نمی‌شود."
+            )
+
+            triangles = detect_triangle_patterns(raw.tail(500), left_bars=3, right_bars=3)
+            recent_triangle = triangles[triangles["triangle_event"] != ""].tail(1)
+            latest_triangle = triangles.iloc[-1]
+            st.subheader("الگوهای مثلثی")
+            if not recent_triangle.empty:
+                triangle_row = recent_triangle.iloc[-1]
+                st.write(
+                    f"{triangle_row['triangle_event'].replace('_', ' ')} | "
+                    f"زمان شکست: {recent_triangle.index[-1]}"
+                )
+                st.caption(
+                    f"مرز بالایی: ${triangle_row['upper_boundary']:,.2f} | "
+                    f"مرز پایینی: ${triangle_row['lower_boundary']:,.2f}"
+                )
+            elif latest_triangle["triangle_state"]:
+                st.write(f"الگوی در حال فشردگی: {latest_triangle['triangle_state'].replace('_', ' ')}")
+                st.caption(
+                    f"مرز بالایی: ${latest_triangle['upper_boundary']:,.2f} | "
+                    f"مرز پایینی: ${latest_triangle['lower_boundary']:,.2f}"
+                )
+            else:
+                st.write("در داده‌های اخیر الگوی مثلثی معتبر ثبت نشده است.")
+            st.caption(
+                "مرزها از سه سوئینگ تأییدشده در هر سمت ساخته می‌شوند؛ "
+                "شکست فقط با بسته‌شدن قیمت بیرون مرز گزارش می‌شود و سیگنال مستقل نیست."
             )
 
             liquidity = detect_liquidity_proxies(raw.tail(500))
