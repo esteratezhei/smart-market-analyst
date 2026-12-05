@@ -4,7 +4,7 @@ The loader deliberately preserves missing intervals; it never fabricates candles
 """
 from __future__ import annotations
 
-from io import BytesIO, StringIO
+import math
 from pathlib import Path
 from typing import IO
 
@@ -25,18 +25,9 @@ def load_kraken_ohlcvt_csv(
     timestamp, open, high, low, close, volume, trades.
     """
     try:
-        if isinstance(source, (str, Path)):
-            raw = pd.read_csv(
-                source, header=None, names=ARCHIVE_COLUMNS, usecols=range(7)
-            )
-        elif isinstance(source, BytesIO):
-            raw = pd.read_csv(
-                source, header=None, names=ARCHIVE_COLUMNS, usecols=range(7)
-            )
-        else:
-            raw = pd.read_csv(
-                source, header=None, names=ARCHIVE_COLUMNS, usecols=range(7)
-            )
+        raw = pd.read_csv(
+            source, header=None, names=ARCHIVE_COLUMNS, usecols=range(7)
+        )
     except pd.errors.EmptyDataError as exc:
         raise ValueError("Kraken OHLCVT archive file is empty.") from exc
     except Exception as exc:
@@ -50,20 +41,20 @@ def load_kraken_ohlcvt_csv(
 
     if raw[ARCHIVE_COLUMNS].isna().any().any():
         raise ValueError("Archive contains missing or non-numeric fields.")
+    for column in ARCHIVE_COLUMNS:
+        if not raw[column].map(math.isfinite).all():
+            raise ValueError(f"Archive contains non-finite values in {column}.")
 
     timestamps = raw["timestamp"]
     if ((timestamps % 1) != 0).any():
         raise ValueError("Archive timestamps must be whole Unix seconds.")
+    if ((raw["trades"] % 1) != 0).any():
+        raise ValueError("Archive trade counts must be whole numbers.")
 
     if not timestamps.is_monotonic_increasing:
         raise ValueError("Archive timestamps are not in ascending order.")
     if timestamps.duplicated().any():
         raise ValueError("Archive contains duplicate timestamps.")
-
-    for column in OUTPUT_COLUMNS:
-        values = raw[column].to_numpy(dtype=float)
-        if not pd.Series(values).map(lambda value: pd.notna(value) and abs(value) != float("inf")).all():
-            raise ValueError(f"Archive contains non-finite values in {column}.")
 
     prices = raw[["open", "high", "low", "close"]]
     if (prices <= 0).any().any():
