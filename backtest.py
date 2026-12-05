@@ -112,8 +112,10 @@ def run_long_flat_backtest(
         if elapsed_days > 0 and equity.iloc[-1] > 0
         else float("nan")
     )
-    entries = int(((position.diff().fillna(position)) > 0).sum())
-    exits = int(((position.diff().fillna(0.0)) < 0).sum())
+    position_changes = position.diff()
+    position_changes.iloc[0] = position.iloc[0] - float(initial_position)
+    entries = int((position_changes > 0).sum())
+    exits = int((position_changes < 0).sum())
     metrics: dict[str, float | int | str] = {
         "bars": int(len(ledger)),
         "start_utc": candles.index[0].isoformat(),
