@@ -37,7 +37,7 @@ END:VCALENDAR
         payload = """BEGIN:VCALENDAR
 BEGIN:VEVENT
 DTSTART:20261210T133000Z
-SUMMARY:Consumer Price Index for Urban Consumers\,
+SUMMARY:Consumer Price Index for Urban Consumers\\,
  including seasonal adjustment
 END:VEVENT
 END:VCALENDAR
@@ -111,7 +111,7 @@ END:VCALENDAR
             parse_bls_ics("not a calendar")
         with self.assertRaises(ValueError):
             parse_bls_ics(
-                "BEGIN:VCALENDAR\nEND:VCALENDAR",
+                "BEGIN:VCALENDAR\\nEND:VCALENDAR",
                 now=datetime(2026, 12, 1),
             )
 
