@@ -60,11 +60,11 @@ class MajorTurnLabelTests(unittest.TestCase):
         }, index=index)
         labels = label_directional_change_turns(candles, reversal_pct=0.20)
         self.assertEqual(labels["turn_type"].tolist(), [
-            "potential_bottom", "potential_top"
+            "potential_top", "potential_bottom", "potential_top"
         ])
-        self.assertEqual(labels.iloc[0]["pivot_price"], 80.0)
-        self.assertEqual(labels.iloc[0]["pivot_time"], index[2])
-        self.assertGreater(labels.iloc[0]["label_confirmed_at"], labels.iloc[0]["pivot_time"])
+        self.assertEqual(labels.iloc[1]["pivot_price"], 80.0)
+        self.assertEqual(labels.iloc[1]["pivot_time"], index[2])
+        self.assertGreater(labels.iloc[1]["label_confirmed_at"], labels.iloc[1]["pivot_time"])
 
     def test_directional_change_rejects_invalid_threshold(self):
         with self.assertRaisesRegex(ValueError, "between 0 and 1"):
