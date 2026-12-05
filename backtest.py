@@ -42,11 +42,17 @@ def run_long_flat_backtest(
         if not math.isfinite(value) or value < 0:
             raise ValueError(f"{name} must be a finite non-negative number.")
 
+    if fee_bps + slippage_bps >= 10_000:
+        raise ValueError("Combined fee and slippage must be below 10,000 bps.")
     prices = candles[["open", "high", "low", "close"]].astype(float)
     if not all(prices[column].map(math.isfinite).all() for column in prices.columns):
         raise ValueError("Candle prices must be finite.")
     if (prices <= 0).any().any():
         raise ValueError("Candle prices must be positive.")
+    if (prices["high"] < prices[["open", "low", "close"]].max(axis=1)).any():
+        raise ValueError("Invalid candle high relationship.")
+    if (prices["low"] > prices[["open", "high", "close"]].min(axis=1)).any():
+        raise ValueError("Invalid candle low relationship.")
 
     signal = target_exposure.astype(float)
     position = signal.shift(1).fillna(0.0)
