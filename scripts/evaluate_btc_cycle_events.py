@@ -34,7 +34,10 @@ MAXIMUM_TIME_ERROR_DAYS = 45
 def evaluate_daily_btc() -> dict[str, object]:
     candles = load_kraken_history_csv(ROOT / "data" / "btc_1d.csv.gz")
     structure = detect_market_structure(candles, **STRUCTURE_CONFIG)
-    predictions = detect_structural_turns(structure).reset_index()
+    turns = detect_structural_turns(structure)
+    predictions = turns.reset_index()
+    if "reversal_confirmed_at" not in predictions.columns:
+        predictions["reversal_confirmed_at"] = pd.Series(dtype="datetime64[ns, UTC]")
     labels = label_major_turns(candles, **LABEL_CONFIG)
     result = evaluate_turn_predictions(
         predictions, labels,
