@@ -100,6 +100,8 @@ interval = INTERVALS[timeframe_label]
 with st.spinner("دریافت کندل‌های بیت‌کوین از Kraken..."):
     try:
         raw = fetch_ohlc(interval)
+        if raw.empty:
+            raise RuntimeError("پس از حذف کندل در حال تشکیل، داده بسته‌شده‌ای باقی نماند.")
         issues = validate_data(raw, interval)
         data = add_indicators(raw)
         st.success("داده از منبع عمومی Kraken دریافت شد.")
@@ -107,9 +109,9 @@ with st.spinner("دریافت کندل‌های بیت‌کوین از Kraken...
 
         latest = data.iloc[-1]
         a, b, c, d = st.columns(4)
-        a.metric("آخرین قیمت بسته‌شدن", f"\${latest['close']:,.2f}")
+        a.metric("آخرین قیمت بسته‌شدن", f"${latest['close']:,.2f}")
         b.metric("RSI (14)", "ناموجود" if pd.isna(latest["RSI14"]) else f"{latest['RSI14']:.1f}")
-        c.metric("EMA 20", f"\${latest['EMA20']:,.2f}")
+        c.metric("EMA 20", f"${latest['EMA20']:,.2f}")
         d.metric("حجم نسبت به میانگین ۲۰", "ناموجود" if pd.isna(latest["Relative_Volume"]) else f"{latest['Relative_Volume']:.2f}x")
 
         st.subheader("وضعیت کیفیت داده")
