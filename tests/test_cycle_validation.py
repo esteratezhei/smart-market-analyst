@@ -42,6 +42,11 @@ class MajorTurnLabelTests(unittest.TestCase):
         self.assertIn("potential_bottom", set(labels["turn_type"]))
         self.assertIn("potential_top", set(labels["turn_type"]))
         self.assertTrue((labels["label_confirmed_at"] > labels["pivot_time"]).all())
+        # The reference cannot be known until both the right-side local window
+        # and the forward reversal condition have completed.
+        self.assertTrue((
+            labels["label_confirmed_at"] >= labels["pivot_time"] + pd.Timedelta(days=20)
+        ).all())
 
     def test_requires_full_forward_horizon(self):
         candles = self._synthetic_cycle().iloc[:100]
@@ -78,7 +83,8 @@ class MajorTurnLabelTests(unittest.TestCase):
 class TurnEvaluationTests(unittest.TestCase):
     def test_matches_each_prediction_to_at_most_one_reference_turn(self):
         labels = pd.DataFrame([
-            {"turn_type": "potential_bottom", "pivot_time": "2020-01-01T00:00:00Z", "pivot_price": 100.},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-01T00:00:00Z", "pivot_price": 100.,
+             "label_confirmed_at": "2020-01-08T00:00:00Z"},
         ])
         predictions = pd.DataFrame([
             {"turn_type": "potential_bottom", "pivot_time": "2020-01-05T00:00:00Z",
@@ -93,6 +99,7 @@ class TurnEvaluationTests(unittest.TestCase):
         self.assertEqual(bottom["missed_reference_turns"], 0)
         self.assertEqual(bottom["median_absolute_time_error_days"], 4.0)
         self.assertEqual(bottom["median_signed_confirmation_lag_days"], 9.0)
+        self.assertEqual(bottom["median_prediction_vs_label_confirmation_days"], 2.0)
 
     def test_matching_maximizes_valid_pairs_before_minimizing_error(self):
         labels = pd.DataFrame([
