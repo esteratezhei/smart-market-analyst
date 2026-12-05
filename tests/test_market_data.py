@@ -120,6 +120,32 @@ class MarketDataTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             parse_kraken_ohlc_payload(payload)
 
+    def test_validation_blocks_stale_latest_candle(self):
+        idx = pd.date_range("2026-01-01", periods=2, freq="D", tz="UTC")
+        frame = pd.DataFrame(
+            {"open": [100.0, 101.0], "high": [105.0, 106.0],
+             "low": [95.0, 96.0], "close": [102.0, 103.0],
+             "volume": [1.0, 1.0], "trades": [5.0, 6.0]},
+            index=idx,
+        )
+        errors, _ = validate_ohlcv(
+            frame, 1440, now=pd.Timestamp("2026-01-06T00:00:00Z")
+        )
+        self.assertTrue(any("stale" in item.lower() for item in errors))
+
+    def test_validation_rejects_naive_timestamps(self):
+        idx = pd.date_range("2026-01-01", periods=2, freq="D")
+        frame = pd.DataFrame(
+            {"open": [100.0, 101.0], "high": [105.0, 106.0],
+             "low": [95.0, 96.0], "close": [102.0, 103.0],
+             "volume": [1.0, 1.0], "trades": [5.0, 6.0]},
+            index=idx,
+        )
+        errors, _ = validate_ohlcv(
+            frame, 1440, now=pd.Timestamp("2026-01-03T00:00:00Z")
+        )
+        self.assertTrue(any("timezone-aware" in item.lower() for item in errors))
+
     def test_validation_detects_future_candle(self):
         idx = pd.DatetimeIndex([pd.Timestamp("2026-01-03T00:00:00Z")])
         frame = pd.DataFrame(
