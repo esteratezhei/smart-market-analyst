@@ -375,7 +375,7 @@ class BacktestCoreTests(unittest.TestCase):
         signal = pd.Series([0., 0., 0., 0.], index=candles.index)
         ledger, _ = run_long_flat_backtest(
             candles, signal, fee_bps=0, slippage_bps=0,
-            initial_position=1,
+            initial_position=1, previous_close=100.0,
         )
         self.assertEqual(list(ledger["position"]), [1., 0., 0., 0.])
         self.assertAlmostEqual(float(ledger.iloc[0]["gap_return"]), 0.1)
