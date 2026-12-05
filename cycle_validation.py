@@ -513,7 +513,11 @@ def block_bootstrap_turn_metrics(
                 y_times = set(pd.to_datetime(
                     y_core.loc[y_core["turn_type"] == kind, "pivot_time"], utc=True
                 ))
-                kind_matches = matches.loc[matches["turn_type"] == kind]
+                kind_matches = (
+                    matches.loc[matches["turn_type"] == kind]
+                    if not matches.empty
+                    else pd.DataFrame(columns=["prediction_pivot_time", "label_pivot_time"])
+                )
                 matched_p = sum(
                     pd.Timestamp(value) in p_times
                     for value in kind_matches["prediction_pivot_time"]
