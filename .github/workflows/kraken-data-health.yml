@@ -1,4 +1,4 @@
-name: V4 Kraken data health and tests # validates historical data, structure and backtest
+name: V4 Kraken data health and tests # live/archive reconciliation and regression suite
 
 on:
   workflow_dispatch:
@@ -40,5 +40,5 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Verify committed Kraken BTC historical dataset
         run: python scripts/verify_kraken_btc_history.py
-      - name: Check Kraken 4h and daily OHLC
+      - name: Compare live Kraken candles with historical archive
         run: python scripts/check_kraken_ohlc.py
