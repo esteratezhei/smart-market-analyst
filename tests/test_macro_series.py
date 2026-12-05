@@ -21,6 +21,19 @@ class FredMacroSeriesTests(unittest.TestCase):
         self.assertIsNotNone(parsed["CPI_YOY"]["value"])
         self.assertEqual(parsed["DGS2"]["status"], "stale")
 
+    def test_cpi_yoy_requires_exact_same_month_previous_year(self):
+        rows = ["observation_date,CPIAUCSL"]
+        for month, timestamp in enumerate(pd.date_range("2025-01-01", periods=14, freq="MS"), start=1):
+            if timestamp.strftime("%Y-%m") == "2025-02":
+                continue
+            rows.append(f"{timestamp:%Y-%m-%d},{300 + month}")
+        parsed = parse_fred_macro_csv(
+            "\n".join(rows),
+            now=datetime(2026, 3, 1, tzinfo=timezone.utc),
+        )
+        self.assertEqual(parsed["CPI_YOY"]["status"], "insufficient")
+        self.assertIsNone(parsed["CPI_YOY"]["value"])
+
     def test_missing_series_is_unavailable_not_zero(self):
         parsed = parse_fred_macro_csv(
             "observation_date,FEDFUNDS\n2026-01-01,3.5",
