@@ -137,7 +137,7 @@ def parse_bls_schedule_html(
         rf"\b{weekdays},?\s+({months})\s+(\d{{1,2}}),?\s+(\d{{4}})"
         rf"\s+(\d{{1,2}}:\d{{2}})\s*(AM|PM)\s+(.*?)"
         rf"(?=\s+{weekdays},?\s+(?:{months})\s+\d{{1,2}},?\s+\d{{4}}"
-        rf"\s+\d{{1,2}}:\d{{2}}\s*(?:AM|PM)|\s+NOTE:|\s+Last Modified Date:|$)",
+        rf"(?:\s+\d{{1,2}}:\d{{2}}\s*(?:AM|PM))?|\s+NOTE:|\s+Last Modified Date:|$)",
         re.IGNORECASE,
     )
 
