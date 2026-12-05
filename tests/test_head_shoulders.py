@@ -30,6 +30,24 @@ class HeadShouldersTests(unittest.TestCase):
         )
         self.assertLess(result["measured_target"].iloc[29], result["neckline"].iloc[29])
 
+    def test_inverse_pattern_breaks_up_after_confirmed_right_shoulder(self):
+        index = pd.date_range("2024-01-01", periods=40, freq="4h", tz="UTC")
+        frame = pd.DataFrame(
+            {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0},
+            index=index,
+        )
+        for i, value in ((5, 90.0), (15, 80.0), (25, 89.0)):
+            frame.loc[index[i], "low"] = value
+        for i, value in ((10, 105.0), (20, 104.0)):
+            frame.loc[index[i], "high"] = value
+        frame.loc[index[29], ["open", "high", "low", "close"]] = [101.0, 107.0, 100.0, 106.0]
+        result = detect_head_shoulders(frame, left_bars=3, right_bars=3)
+        self.assertEqual(
+            result["pattern_event"].iloc[29],
+            "INVERSE_HEAD_AND_SHOULDERS_BREAK_UP",
+        )
+        self.assertGreater(result["measured_target"].iloc[29], result["neckline"].iloc[29])
+
     def test_prior_outputs_are_invariant_to_future_changes(self):
         frame = head_shoulders_frame()
         first = detect_head_shoulders(frame, left_bars=3, right_bars=3)
