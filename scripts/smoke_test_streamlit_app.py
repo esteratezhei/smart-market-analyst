@@ -6,11 +6,13 @@ It does not approve a trading strategy or require directional signals.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 from streamlit.testing.v1 import AppTest
 
 
 def main() -> None:
-    app = AppTest.from_file("app_v4.py", default_timeout=150).run()
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app_v4.py"), default_timeout=150).run()
 
     if app.exception:
         details = "\n".join(str(item.value) for item in app.exception)
