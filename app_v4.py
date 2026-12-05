@@ -4,7 +4,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
-from historical_data import load_kraken_ohlcvt_csv, reconcile_archive_with_live
+from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_data import (
     aggregate_complete_utc_weeks,
     calculate_indicators,
@@ -43,7 +43,7 @@ def load_archive(interval: int) -> pd.DataFrame:
     path = DATA_DIR / filename
     if not path.is_file():
         raise FileNotFoundError(f"Historical archive is missing: {filename}")
-    return load_kraken_ohlcvt_csv(path)
+    return load_kraken_history_csv(path)
 
 
 @st.cache_data(ttl=300, show_spinner=False)
