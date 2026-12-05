@@ -6,6 +6,7 @@ import streamlit as st
 
 from cycle_events import detect_structural_turns, summarize_turn_intervals
 from chart_patterns import detect_double_patterns
+from liquidity_proxies import detect_liquidity_proxies
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -209,6 +210,45 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.caption(
                 "الگو فقط پس از تأیید سوئینگ دوم و بسته‌شدن قیمت آن‌سوی خط گردن تکمیل می‌شود؛ "
                 "این تشخیص هنوز توصیفی است و سیگنال خریدوفروش محسوب نمی‌شود."
+            )
+
+            liquidity = detect_liquidity_proxies(raw.tail(500))
+            recent_sweeps = liquidity[liquidity["liquidity_event"] != ""].tail(1)
+            recent_fvgs = liquidity[liquidity["fvg_event"] != ""].tail(1)
+            recent_displacements = liquidity[liquidity["displacement"] != ""].tail(1)
+            st.subheader("نقدینگی قیمتی و عدم‌تعادل")
+            l1, l2, l3 = st.columns(3)
+            l1.metric(
+                "آخرین جمع‌آوری نقدینگی",
+                "ثبت نشده" if recent_sweeps.empty
+                else recent_sweeps.iloc[-1]["liquidity_event"].replace("_", " "),
+            )
+            l2.metric(
+                "آخرین FVG",
+                "ثبت نشده" if recent_fvgs.empty else recent_fvgs.iloc[-1]["fvg_event"],
+            )
+            l3.metric(
+                "آخرین کندل جابه‌جایی",
+                "ثبت نشده" if recent_displacements.empty
+                else recent_displacements.iloc[-1]["displacement"],
+            )
+            if not recent_sweeps.empty:
+                sweep_row = recent_sweeps.iloc[-1]
+                st.caption(
+                    f"سطح تقریبی pool: ${sweep_row['liquidity_level']:,.2f} | "
+                    f"زمان رویداد: {recent_sweeps.index[-1]} | "
+                    f"تأیید pool: {sweep_row['pool_confirmed_at']}"
+                )
+            if not recent_fvgs.empty:
+                fvg_row = recent_fvgs.iloc[-1]
+                st.caption(
+                    f"محدوده FVG: ${fvg_row['fvg_lower']:,.2f} تا "
+                    f"${fvg_row['fvg_upper']:,.2f} | "
+                    f"اندازه: {fvg_row['fvg_size_atr']:.2f} ATR"
+                )
+            st.caption(
+                "این‌ها فقط proxyهای استخراج‌شده از OHLC هستند؛ دفتر سفارش، معاملات اجراشده، "
+                "جریان نهنگ‌ها یا فعالیت نهادی را نشان نمی‌دهند و سیگنال معامله نیستند."
             )
 
             turns = detect_structural_turns(structure)
