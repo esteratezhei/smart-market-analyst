@@ -8,6 +8,7 @@ from cycle_validation import (
 )
 from scripts.evaluate_btc_cycle_events import (
     apply_confirmation_cooldown, filter_predictions_known_by,
+    filter_reference_labels_known_by,
 )
 
 
@@ -151,6 +152,29 @@ class PredictionMaturityTests(unittest.TestCase):
         predictions = pd.DataFrame(columns=["pivot_time", "reversal_confirmed_at"])
         with self.assertRaisesRegex(ValueError, "timezone-aware"):
             filter_predictions_known_by(predictions, pd.Timestamp("2020-01-15"))
+
+
+class ReferenceLabelMaturityTests(unittest.TestCase):
+    def test_requires_pivot_and_label_confirmation_before_cutoff(self):
+        labels = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-05T00:00:00Z",
+             "pivot_price": 100., "label_confirmed_at": "2020-01-10T00:00:00Z"},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-12T00:00:00Z",
+             "pivot_price": 90., "label_confirmed_at": "2020-01-20T00:00:00Z"},
+            {"turn_type": "potential_top", "pivot_time": "2020-01-16T00:00:00Z",
+             "pivot_price": 110., "label_confirmed_at": "2020-01-14T00:00:00Z"},
+        ])
+        result = filter_reference_labels_known_by(
+            labels, pd.Timestamp("2020-01-15T00:00:00Z")
+        )
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result.iloc[0]["pivot_price"], 100.)
+
+    def test_rejects_timezone_naive_cutoff(self):
+        labels = pd.DataFrame(columns=["pivot_time", "label_confirmed_at"])
+        with self.assertRaisesRegex(ValueError, "timezone-aware"):
+            filter_reference_labels_known_by(labels, pd.Timestamp("2020-01-15"))
+
 
 
 class ConfirmationCooldownTests(unittest.TestCase):
