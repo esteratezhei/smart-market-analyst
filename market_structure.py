@@ -47,8 +47,12 @@ def detect_market_structure(
     result = pd.DataFrame(index=candles.index)
     result["swing_high"] = float("nan")
     result["swing_low"] = float("nan")
-    result["swing_high_pivot_time"] = pd.NaT
-    result["swing_low_pivot_time"] = pd.NaT
+    result["swing_high_pivot_time"] = pd.Series(
+        pd.NaT, index=candles.index, dtype="datetime64[ns, UTC]"
+    )
+    result["swing_low_pivot_time"] = pd.Series(
+        pd.NaT, index=candles.index, dtype="datetime64[ns, UTC]"
+    )
     result["swing_high_class"] = ""
     result["swing_low_class"] = ""
     result["structure_event"] = ""
