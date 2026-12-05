@@ -233,6 +233,37 @@ def label_directional_change_turns(
     return pd.DataFrame(rows, columns=columns)
 
 
+
+def wilson_interval(successes: int, trials: int, *, z: float = 1.959963984540054) -> list[float] | None:
+    """Return a two-sided Wilson score interval for a binomial proportion.
+
+    This quantifies sampling uncertainty only; it is not a forecast probability.
+    """
+    if not isinstance(successes, int) or not isinstance(trials, int):
+        raise ValueError("successes and trials must be integers.")
+    if trials < 0 or successes < 0 or successes > trials:
+        raise ValueError("Require 0 <= successes <= trials.")
+    if not math.isfinite(z) or z <= 0:
+        raise ValueError("z must be finite and positive.")
+    if trials == 0:
+        return None
+    proportion = successes / trials
+    z2 = z * z
+    denominator = 1.0 + z2 / trials
+    center = (proportion + z2 / (2.0 * trials)) / denominator
+    half_width = (
+        z * math.sqrt(
+            proportion * (1.0 - proportion) / trials
+            + z2 / (4.0 * trials * trials)
+        ) / denominator
+    )
+    return [
+        round(max(0.0, center - half_width), 6),
+        round(min(1.0, center + half_width), 6),
+    ]
+
+
+
 def evaluate_turn_predictions(
     predictions: pd.DataFrame,
     labels: pd.DataFrame,
@@ -361,6 +392,8 @@ def evaluate_turn_predictions(
             "precision": precision,
             "recall": recall,
             "f1": f1,
+            "precision_wilson_95": wilson_interval(tp, tp + fp),
+            "recall_wilson_95": wilson_interval(tp, tp + fn),
             "median_absolute_time_error_days": median_or_none("absolute_time_error_days"),
             "median_signed_confirmation_lag_days": median_or_none("signed_confirmation_lag_days"),
             "median_prediction_vs_label_confirmation_days": median_or_none(
