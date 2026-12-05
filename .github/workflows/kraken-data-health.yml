@@ -1,4 +1,4 @@
-name: V4 Kraken data health and tests
+name: V4 Kraken data health and tests # includes historical integration and backtest core
 
 on:
   workflow_dispatch:
