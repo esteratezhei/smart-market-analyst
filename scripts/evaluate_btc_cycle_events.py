@@ -56,6 +56,54 @@ def evaluate_daily_btc() -> dict[str, object]:
     result["evaluation_cutoff_utc"] = evaluation_cutoff.isoformat()
     matches = result.pop("matches")
     result["matched_events"] = matches.to_dict(orient="records")
+
+    # Chronological slices reveal whether aggregate performance hides regime
+    # dependence. These are diagnostics, not model-training folds.
+    chronological_slices = {}
+    split_points = [
+        ("early_history", candles.index[0], pd.Timestamp("2020-01-01", tz="UTC")),
+        ("recent_history", pd.Timestamp("2020-01-01", tz="UTC"), evaluation_cutoff),
+    ]
+    for name, start, end in split_points:
+        p = predictions[
+            (pd.to_datetime(predictions["pivot_time"], utc=True) >= start)
+            & (pd.to_datetime(predictions["pivot_time"], utc=True) < end)
+        ]
+        y = labels[
+            (pd.to_datetime(labels["pivot_time"], utc=True) >= start)
+            & (pd.to_datetime(labels["pivot_time"], utc=True) < end)
+        ]
+        slice_result = evaluate_turn_predictions(
+            p, y, maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS
+        )
+        chronological_slices[name] = slice_result["by_turn_type"]
+
+    # Test whether conclusions depend heavily on the arbitrary 25% label
+    # reversal threshold. The causal prediction series stays unchanged.
+    definition_sensitivity = {}
+    for reversal_pct in (0.20, 0.25, 0.30):
+        config = {**LABEL_CONFIG, "minimum_reversal_pct": reversal_pct}
+        sensitivity_labels = label_major_turns(candles, **config)
+        sensitivity_labels = sensitivity_labels[
+            pd.to_datetime(sensitivity_labels["pivot_time"], utc=True)
+            <= evaluation_cutoff
+        ]
+        sensitivity = evaluate_turn_predictions(
+            predictions, sensitivity_labels,
+            maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+        )
+        definition_sensitivity[f"{int(reversal_pct * 100)}pct"] = {
+            key: {
+                metric: value
+                for metric, value in metrics.items()
+                if metric in ("predictions", "reference_turns", "matched",
+                              "false_positives", "missed_reference_turns",
+                              "precision", "recall", "f1",
+                              "median_absolute_time_error_days")
+            }
+            for key, metrics in sensitivity["by_turn_type"].items()
+        }
+
     return {
         "asset": "BTC",
         "interval": "1d",
@@ -68,6 +116,8 @@ def evaluate_daily_btc() -> dict[str, object]:
             "structure": STRUCTURE_CONFIG,
         },
         "evaluation": result,
+        "chronological_slices": chronological_slices,
+        "definition_sensitivity": definition_sensitivity,
         "release_status": "diagnostic_only_not_a_trading_signal",
     }
 
