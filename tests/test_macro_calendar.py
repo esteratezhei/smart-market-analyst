@@ -1,0 +1,64 @@
+import unittest
+from datetime import datetime, timezone
+
+from macro_calendar import parse_bls_ics
+
+
+class MacroCalendarTests(unittest.TestCase):
+    def test_parses_and_sorts_relevant_events_in_utc(self):
+        payload = """BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+DTSTART;TZID=America/New_York:20261210T083000
+SUMMARY:Consumer Price Index
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261204T133000Z
+SUMMARY:Employment Situation
+END:VEVENT
+BEGIN:VEVENT
+DTSTART:20261208T140000Z
+SUMMARY:Unrelated release
+END:VEVENT
+END:VCALENDAR
+"""
+        events = parse_bls_ics(
+            payload,
+            now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            days_ahead=20,
+        )
+        self.assertEqual([e["title"] for e in events], [
+            "Employment Situation", "Consumer Price Index"
+        ])
+        self.assertEqual(events[0]["starts_at_utc"], "2026-12-04T13:30:00+00:00")
+        self.assertEqual(events[1]["starts_at_utc"], "2026-12-10T13:30:00+00:00")
+
+    def test_unfolds_long_summary_and_unescapes_commas(self):
+        payload = """BEGIN:VCALENDAR
+BEGIN:VEVENT
+DTSTART:20261210T133000Z
+SUMMARY:Consumer Price Index for Urban Consumers\,
+ including seasonal adjustment
+END:VEVENT
+END:VCALENDAR
+"""
+        events = parse_bls_ics(
+            payload,
+            now=datetime(2026, 12, 1, tzinfo=timezone.utc),
+            days_ahead=20,
+        )
+        self.assertEqual(len(events), 1)
+        self.assertIn(",", events[0]["title"])
+
+    def test_rejects_naive_now_and_invalid_calendar(self):
+        with self.assertRaises(ValueError):
+            parse_bls_ics("not a calendar")
+        with self.assertRaises(ValueError):
+            parse_bls_ics(
+                "BEGIN:VCALENDAR\nEND:VCALENDAR",
+                now=datetime(2026, 12, 1),
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
