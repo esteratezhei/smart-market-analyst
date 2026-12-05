@@ -17,6 +17,9 @@ FOMC_CALENDAR_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars
 RELEVANT_TERMS = (
     "consumer price index", "employment situation", "producer price index",
     "unemployment", "real earnings", "productivity and costs",
+    "job openings and labor turnover", "employment cost index",
+    "employer costs for employee compensation", "import and export price indexes",
+    "import/export price indexes",
 )
 
 
