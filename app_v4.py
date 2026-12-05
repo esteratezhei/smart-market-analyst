@@ -20,12 +20,6 @@ st.caption("نسخه ۴ | زیرساخت داده بیت‌کوین — بدون
 
 SOURCE_URL = "https://api.kraken.com/0/public/OHLC"
 DATA_DIR = Path(__file__).resolve().parent / "data"
-TIMEFRAMES = {
-    "4 ساعته": {"source_interval": 240, "minutes": 240},
-    "روزانه": {"source_interval": 1440, "minutes": 1440},
-    "هفتگی": {"source_interval": 1440, "minutes": 10080},
-}
-
 
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_ohlc(interval: int) -> pd.DataFrame:
@@ -55,14 +49,7 @@ def fetch_combined(interval: int) -> tuple[pd.DataFrame, dict]:
     return reconcile_archive_with_live(archive, live)
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def fetch_weekly() -> tuple[pd.DataFrame, dict]:
-    daily, diagnostics = fetch_combined(1440)
-    return aggregate_complete_utc_weeks(daily), diagnostics
-
-
-timeframe_label = st.selectbox("تایم‌فریم", list(TIMEFRAMES), index=1)
-timeframe = TIMEFRAMES[timeframe_label]
+timeframe_label = st.selectbox("تایم‌فریم", ["4 ساعته", "روزانه", "هفتگی"], index=1)
 
 with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین از Kraken..."):
     try:
