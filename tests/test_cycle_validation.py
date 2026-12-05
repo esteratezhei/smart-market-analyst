@@ -2,7 +2,9 @@ import unittest
 
 import pandas as pd
 
-from cycle_validation import (\n    evaluate_turn_predictions, label_directional_change_turns, label_major_turns,\n)
+from cycle_validation import (
+    evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
+)
 from scripts.evaluate_btc_cycle_events import apply_confirmation_cooldown
 
 
