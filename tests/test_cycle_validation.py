@@ -229,20 +229,25 @@ class WilsonIntervalTests(unittest.TestCase):
         self.assertEqual(metrics["recall_wilson_95"], wilson_interval(1, 2))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 class BlockBootstrapTests(unittest.TestCase):
     def _events(self):
         labels = pd.DataFrame([
-            {"turn_type": "potential_bottom", "pivot_time": f"2020-{month:02d}-10T00:00:00Z",
-             "pivot_price": 100.}
+            {"turn_type": kind, "pivot_time": f"2020-{month:02d}-{day:02d}T00:00:00Z",
+             "pivot_price": price}
             for month in range(1, 13)
+            for kind, day, price in (
+                ("potential_bottom", 10, 100.),
+                ("potential_top", 20, 120.),
+            )
         ])
         predictions = pd.DataFrame([
-            {"turn_type": "potential_bottom", "pivot_time": f"2020-{month:02d}-11T00:00:00Z",
-             "pivot_price": 101., "reversal_confirmed_at": f"2020-{month:02d}-20T00:00:00Z"}
+            {"turn_type": kind, "pivot_time": f"2020-{month:02d}-{day + 1:02d}T00:00:00Z",
+             "pivot_price": price + 1., "reversal_confirmed_at": f"2020-{month:02d}-28T00:00:00Z"}
             for month in range(1, 13)
+            for kind, day, price in (
+                ("potential_bottom", 10, 100.),
+                ("potential_top", 20, 120.),
+            )
         ])
         return predictions, labels
 
@@ -264,6 +269,12 @@ class BlockBootstrapTests(unittest.TestCase):
         self.assertLessEqual(low, high)
         self.assertLessEqual(high, 1.0)
         self.assertEqual(bottom["valid_precision_replicates"], 30)
+        self.assertEqual(bottom["valid_recall_replicates"], 30)
+        top = first["by_turn_type"]["potential_top"]
+        self.assertEqual(top["precision"][0], 1.0)
+        self.assertEqual(top["recall"][0], 1.0)
+        self.assertEqual(top["valid_precision_replicates"], 30)
+        self.assertEqual(top["valid_recall_replicates"], 30)
 
     def test_block_bootstrap_rejects_block_shorter_than_embargo(self):
         predictions, labels = self._events()
@@ -272,3 +283,6 @@ class BlockBootstrapTests(unittest.TestCase):
                 predictions, labels, maximum_time_error_days=45,
                 block_days=90, replicates=5,
             )
+
+if __name__ == "__main__":
+    unittest.main()
