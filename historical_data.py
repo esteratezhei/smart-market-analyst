@@ -25,9 +25,7 @@ def load_kraken_ohlcvt_csv(
     timestamp, open, high, low, close, volume, trades.
     """
     try:
-        raw = pd.read_csv(
-            source, header=None, names=ARCHIVE_COLUMNS, usecols=range(7)
-        )
+        raw = pd.read_csv(source, header=None)
     except pd.errors.EmptyDataError as exc:
         raise ValueError("Kraken OHLCVT archive file is empty.") from exc
     except Exception as exc:
@@ -35,6 +33,11 @@ def load_kraken_ohlcvt_csv(
 
     if raw.empty:
         raise ValueError("Kraken OHLCVT archive file contains no rows.")
+    if raw.shape[1] != len(ARCHIVE_COLUMNS):
+        raise ValueError(
+            f"Expected exactly {len(ARCHIVE_COLUMNS)} columns; found {raw.shape[1]}."
+        )
+    raw.columns = ARCHIVE_COLUMNS
 
     for column in ARCHIVE_COLUMNS:
         raw[column] = pd.to_numeric(raw[column], errors="coerce")
