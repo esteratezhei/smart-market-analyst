@@ -26,7 +26,7 @@ from market_data import (
     validate_ohlcv,
 )
 
-st.set_page_config(page_title="تحلیلگر هوشمند بازار | نسخه ۴", page_icon="📊", layout="wide")
+st.set_page_config(page_title="تحلیلگر هوشمند بازار | نسخه ۴", page_icon="📊", layout="centered")
 st.title("تحلیلگر هوشمند بازار")
 st.caption("نسخه ۴ | زیرساخت داده بیت‌کوین — بدون سیگنال‌سازی تأییدنشده")
 
