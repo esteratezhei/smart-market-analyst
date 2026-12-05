@@ -15,7 +15,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from cycle_events import detect_structural_turns
-from cycle_validation import evaluate_turn_predictions, label_major_turns
+from cycle_validation import (\n    evaluate_turn_predictions, label_directional_change_turns, label_major_turns,\n)
 from historical_data import load_kraken_history_csv
 from market_structure import detect_market_structure
 
@@ -79,6 +79,20 @@ def evaluate_daily_btc() -> dict[str, object]:
     if "reversal_confirmed_at" not in predictions.columns:
         predictions["reversal_confirmed_at"] = pd.Series(dtype="datetime64[ns, UTC]")
     labels = label_major_turns(candles, **LABEL_CONFIG)
+
+    # Independent reference benchmark: close-only directional-change labels.
+    # This avoids reusing the symmetric wick-extrema definition above.
+    directional_labels = label_directional_change_turns(
+        candles, reversal_pct=LABEL_CONFIG["minimum_reversal_pct"]
+    )
+    directional_labels = directional_labels[
+        pd.to_datetime(directional_labels["pivot_time"], utc=True)
+        <= evaluation_cutoff
+    ]
+    directional_reference_result = evaluate_turn_predictions(
+        predictions, directional_labels,
+        maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+    )
 
     # Do not score recent predictions whose full reference horizon has not elapsed.
     evaluation_cutoff = candles.index[-1] - pd.Timedelta(
@@ -195,6 +209,11 @@ def evaluate_daily_btc() -> dict[str, object]:
         "evaluation": result,
         "chronological_slices": chronological_slices,
         "definition_sensitivity": definition_sensitivity,
+        "independent_directional_change_reference": {
+            "definition": "close-only 25% directional-change pivots; retrospective labels",
+            "reference_turns": len(directional_labels),
+            "evaluation": directional_reference_result["by_turn_type"],
+        },
         "structure_sensitivity": structure_sensitivity,
         "cooldown_sensitivity": cooldown_sensitivity,
         "release_status": "diagnostic_only_not_a_trading_signal",
