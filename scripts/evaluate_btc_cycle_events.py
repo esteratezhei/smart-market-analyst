@@ -96,8 +96,11 @@ def evaluate_daily_btc() -> dict[str, object]:
         candles, reversal_pct=LABEL_CONFIG["minimum_reversal_pct"]
     )
     directional_labels = directional_labels[
-        pd.to_datetime(directional_labels["pivot_time"], utc=True)
-        <= evaluation_cutoff
+        (pd.to_datetime(directional_labels["pivot_time"], utc=True) <= evaluation_cutoff)
+        & (
+            pd.to_datetime(directional_labels["label_confirmed_at"], utc=True)
+            <= evaluation_cutoff
+        )
     ]
     directional_reference_result = evaluate_turn_predictions(
         predictions, directional_labels,
@@ -156,6 +159,48 @@ def evaluate_daily_btc() -> dict[str, object]:
         structure_sensitivity[str(swing_bars)] = {
             "predictions": len(scale_turns),
             "by_turn_type": scale_result["by_turn_type"],
+        }
+
+    # Major-cycle experiment: independently defined, larger close-to-close
+    # reversals compared with wider causal structure pivots. These are
+    # sensitivity diagnostics only; no best-performing combination is selected.
+    major_cycle_sensitivity = {}
+    for reversal_pct in (0.35, 0.45, 0.55):
+        major_labels = label_directional_change_turns(
+            candles, reversal_pct=reversal_pct
+        )
+        major_labels = major_labels[
+            (pd.to_datetime(major_labels["pivot_time"], utc=True) <= evaluation_cutoff)
+            & (
+                pd.to_datetime(major_labels["label_confirmed_at"], utc=True)
+                <= evaluation_cutoff
+            )
+        ]
+        scale_results = {}
+        for swing_bars in (14, 21, 30, 45):
+            scale_structure = detect_market_structure(
+                candles, left_bars=swing_bars, right_bars=swing_bars
+            )
+            scale_turns = detect_structural_turns(scale_structure).reset_index()
+            if "reversal_confirmed_at" not in scale_turns.columns:
+                scale_turns["reversal_confirmed_at"] = pd.Series(
+                    dtype="datetime64[ns, UTC]"
+                )
+            scale_turns = scale_turns[
+                pd.to_datetime(scale_turns["pivot_time"], utc=True)
+                <= evaluation_cutoff
+            ].copy()
+            scale_eval = evaluate_turn_predictions(
+                scale_turns, major_labels,
+                maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+            )
+            scale_results[str(swing_bars)] = {
+                "predictions": len(scale_turns),
+                "by_turn_type": scale_eval["by_turn_type"],
+            }
+        major_cycle_sensitivity[f"{int(reversal_pct * 100)}pct"] = {
+            "reference_turns": len(major_labels),
+            "structure_scales": scale_results,
         }
 
     # Diagnostic-only cooldown experiments test whether repeat CHOCH events
@@ -217,6 +262,7 @@ def evaluate_daily_btc() -> dict[str, object]:
             "evaluation": directional_reference_result["by_turn_type"],
         },
         "structure_sensitivity": structure_sensitivity,
+        "major_cycle_sensitivity": major_cycle_sensitivity,
         "cooldown_sensitivity": cooldown_sensitivity,
         "release_status": "diagnostic_only_not_a_trading_signal",
     }
