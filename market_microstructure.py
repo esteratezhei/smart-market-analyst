@@ -20,7 +20,7 @@ def _pair_result(payload: dict[str, Any]) -> dict[str, Any]:
     if not pairs:
         raise ValueError("Kraken response contains no BTC/USD market data.")
     value = result[pairs[0]]
-    if not isinstance(value, dict):
+    if not isinstance(value, (dict, list)):
         raise ValueError("Kraken market-data payload is malformed.")
     return value
 
@@ -42,6 +42,8 @@ def _levels(raw: Any, label: str) -> list[tuple[float, float]]:
 def parse_kraken_order_book(payload: dict[str, Any]) -> dict[str, Any]:
     """Parse a current Kraken Depth snapshot and calculate banded depth."""
     book = _pair_result(payload)
+    if not isinstance(book, dict):
+        raise ValueError("Kraken order book payload must be an object.")
     bids = _levels(book.get("bids"), "bid")
     asks = _levels(book.get("asks"), "ask")
     best_bid = max(price for price, _ in bids)
@@ -73,7 +75,7 @@ def parse_kraken_order_book(payload: dict[str, Any]) -> dict[str, Any]:
 def parse_kraken_recent_trades(payload: dict[str, Any]) -> dict[str, Any]:
     """Summarize the last up-to-1000 public trades returned by Kraken."""
     trades = _pair_result(payload)
-    rows = trades.get("trades")
+    rows = trades.get("trades") if isinstance(trades, dict) else trades
     if not isinstance(rows, list) or not rows:
         raise ValueError("Kraken returned no recent BTC/USD trades.")
     buy_qty = sell_qty = buy_usd = sell_usd = 0.0
