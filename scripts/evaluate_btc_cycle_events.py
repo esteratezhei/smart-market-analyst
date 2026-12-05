@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
 from cycle_events import detect_structural_turns
 from cycle_validation import (
     evaluate_turn_predictions, label_directional_change_turns, label_major_turns,
+    block_bootstrap_turn_metrics,
 )
 from historical_data import load_kraken_history_csv
 from market_structure import detect_market_structure
@@ -153,6 +154,11 @@ def evaluate_daily_btc() -> dict[str, object]:
         maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
     )
     result["censored_immature_predictions"] = censored_predictions
+    result["temporal_block_bootstrap"] = block_bootstrap_turn_metrics(
+        predictions, labels,
+        maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+        block_days=365, replicates=200, seed=20261205,
+    )
     result["evaluation_cutoff_utc"] = evaluation_cutoff.isoformat()
     matches = result.pop("matches")
     result["matched_events"] = matches.to_dict(orient="records")
