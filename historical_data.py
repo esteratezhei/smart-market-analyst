@@ -77,3 +77,72 @@ def load_kraken_ohlcvt_csv(
     result.index = pd.DatetimeIndex(index, name="time")
     # Intentionally do not resample or fill missing intervals.
     return result
+
+
+def reconcile_archive_with_live(
+    archive: pd.DataFrame,
+    live: pd.DataFrame,
+    *,
+    min_overlap: int = 3,
+    rtol: float = 1e-8,
+    atol: float = 1e-10,
+) -> tuple[pd.DataFrame, dict[str, int | float | str]]:
+    """Compare overlapping archive/API candles, then prefer live rows.
+
+    All seven OHLCVT fields are compared. Any material disagreement fails
+    closed instead of silently choosing one source.
+    """
+    required = ["open", "high", "low", "close", "volume", "trades"]
+    for label, frame in (("archive", archive), ("live", live)):
+        if frame.empty:
+            raise ValueError(f"{label} dataset is empty.")
+        missing = [column for column in required if column not in frame.columns]
+        if missing:
+            raise ValueError(f"{label} dataset is missing columns: {missing}")
+        if not isinstance(frame.index, pd.DatetimeIndex) or frame.index.tz is None:
+            raise ValueError(f"{label} timestamps must be timezone-aware.")
+        if not frame.index.is_monotonic_increasing or frame.index.has_duplicates:
+            raise ValueError(f"{label} timestamps must be unique and ascending.")
+
+    common = archive.index.intersection(live.index)
+    if len(common) < min_overlap:
+        raise ValueError(
+            f"Insufficient archive/API overlap: {len(common)} candles; "
+            f"at least {min_overlap} required."
+        )
+
+    left = archive.loc[common, required].astype(float)
+    right = live.loc[common, required].astype(float)
+    mismatches: list[str] = []
+    max_abs_error = 0.0
+    for column in required:
+        a = left[column].to_numpy()
+        b = right[column].to_numpy()
+        if column == "trades":
+            bad = a != b
+        else:
+            bad = ~__import__("numpy").isclose(a, b, rtol=rtol, atol=atol)
+        if bad.any():
+            first = common[int(bad.argmax())]
+            mismatches.append(f"{column} at {first.isoformat()}")
+        if len(a):
+            max_abs_error = max(max_abs_error, float(abs(a - b).max()))
+
+    if mismatches:
+        raise ValueError(
+            "Archive/API overlap mismatch: " + "; ".join(mismatches[:5])
+        )
+
+    combined = pd.concat([archive[required], live[required]]).sort_index()
+    combined = combined.loc[~combined.index.duplicated(keep="last")]
+    diagnostics: dict[str, int | float | str] = {
+        "archive_rows": len(archive),
+        "live_rows": len(live),
+        "overlap_rows": len(common),
+        "merged_rows": len(combined),
+        "max_absolute_overlap_error": max_abs_error,
+        "archive_last_utc": archive.index[-1].isoformat(),
+        "live_first_utc": live.index[0].isoformat(),
+        "live_last_utc": live.index[-1].isoformat(),
+    }
+    return combined, diagnostics
