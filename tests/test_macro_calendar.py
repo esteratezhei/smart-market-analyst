@@ -50,6 +50,31 @@ END:VCALENDAR
         self.assertEqual(len(events), 1)
         self.assertIn(",", events[0]["title"])
 
+    def test_parses_future_fomc_meeting_windows_without_inventing_times(self):
+        html = """
+        <h3>2026 FOMC Meetings</h3>
+        <p>January</p><p>27-28</p>
+        <p>December</p><p>8-9*</p>
+        <h3>2025 FOMC Meetings</h3>
+        <p>December</p><p>9-10*</p>
+        <h3>2027 FOMC Meetings</h3>
+        <p>January</p><p>26-27</p>
+        <p>March</p><p>16-17</p>
+        """
+        from macro_calendar import parse_fomc_calendar
+        meetings = parse_fomc_calendar(
+            html, now=datetime(2026, 12, 5, tzinfo=timezone.utc)
+        )
+        self.assertEqual(
+            [(m["start_date"], m["end_date"]) for m in meetings],
+            [("2026-12-08", "2026-12-09"),
+             ("2027-01-26", "2027-01-27"),
+             ("2027-03-16", "2027-03-17")],
+        )
+        self.assertEqual(meetings[0]["tentative"], "false")
+        self.assertEqual(meetings[1]["tentative"], "true")
+        self.assertNotIn("starts_at_utc", meetings[0])
+
     def test_rejects_naive_now_and_invalid_calendar(self):
         with self.assertRaises(ValueError):
             parse_bls_ics("not a calendar")
