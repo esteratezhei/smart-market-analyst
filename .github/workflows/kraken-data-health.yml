@@ -1,0 +1,29 @@
+name: V4 Kraken data health check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - v4-data-foundation
+    paths:
+      - "scripts/check_kraken_ohlc.py"
+      - ".github/workflows/kraken-data-health.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  public-ohlc-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install request dependency
+        run: python -m pip install requests
+      - name: Check Kraken 4h and daily OHLC
+        run: python scripts/check_kraken_ohlc.py
