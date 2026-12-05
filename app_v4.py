@@ -87,8 +87,8 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
 def fetch_fred_macro_context() -> dict:
     response = requests.get(
         FRED_CSV_URL,
-        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
-        timeout=20,
+        headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
+        timeout=12,
     )
     response.raise_for_status()
     return parse_fred_macro_csv(
