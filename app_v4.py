@@ -8,7 +8,9 @@ from cycle_events import detect_structural_turns, summarize_turn_intervals
 from chart_patterns import detect_double_patterns
 from liquidity_proxies import detect_liquidity_proxies
 from candlestick_patterns import detect_candlestick_patterns
-from macro_calendar import BLS_CALENDAR_URL, parse_bls_ics
+from macro_calendar import (
+    BLS_CALENDAR_URL, FOMC_CALENDAR_URL, parse_bls_ics, parse_fomc_calendar,
+)
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -39,6 +41,21 @@ def fetch_bls_calendar() -> list[dict[str, str]]:
         response.text,
         now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
         days_ahead=45,
+    )
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def fetch_fomc_calendar() -> list[dict[str, str]]:
+    response = requests.get(
+        FOMC_CALENDAR_URL,
+        headers={"User-Agent": "SmartMarketAnalyst/4.0"},
+        timeout=20,
+    )
+    response.raise_for_status()
+    return parse_fomc_calendar(
+        response.text,
+        now=pd.Timestamp.now(tz="UTC").to_pydatetime(),
+        years_ahead=2,
     )
 
 
@@ -125,25 +142,42 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 f"آخرین زمان کندل: {data.index[-1].strftime('%Y-%m-%d %H:%M UTC')}"
             )
 
-            with st.expander("تقویم رویدادهای مهم اقتصاد آمریکا — BLS", expanded=False):
+            with st.expander("تقویم رویدادهای مهم اقتصاد آمریکا", expanded=False):
                 try:
                     upcoming_events = fetch_bls_calendar()
                     if upcoming_events:
+                        st.markdown("**انتشارهای BLS در ۴۵ روز آینده**")
                         for event in upcoming_events[:8]:
                             event_time = pd.Timestamp(event["starts_at_utc"]).strftime(
                                 "%Y-%m-%d %H:%M UTC"
                             )
-                            st.write(f"**{event['title']}** — {event_time}")
+                            st.write(f"{event['title']} — {event_time}")
                     else:
-                        st.write("در ۴۵ روز آینده رویداد مهم BLS در تقویم ثبت‌شده یافت نشد.")
-                    st.caption(
-                        "منبع: تقویم رسمی BLS؛ زمان‌ها به UTC تبدیل شده‌اند. "
-                        "این بخش فقط هشدار زمان انتشار است، نه پیش‌بینی اثر داده. "
-                        "تقویم FOMC/BEA و مقادیر سری‌های کلان هنوز متصل نیستند."
-                    )
+                        st.write("رویداد مهم BLS در ۴۵ روز آینده ثبت نشده است.")
                     st.markdown(f"[تقویم رسمی BLS]({BLS_CALENDAR_URL})")
                 except Exception as exc:
                     st.warning(f"تقویم BLS در دسترس نیست: {exc}")
+
+                try:
+                    fomc_events = fetch_fomc_calendar()
+                    if fomc_events:
+                        st.markdown("**پنجره جلسات FOMC**")
+                        for event in fomc_events[:4]:
+                            status = " (موقت)" if event["tentative"] == "true" else ""
+                            st.write(
+                                f"{event['start_date']} تا {event['end_date']}{status}"
+                            )
+                    else:
+                        st.write("جلسه آتی FOMC در صفحه رسمی پیدا نشد.")
+                    st.markdown(f"[تقویم رسمی FOMC]({FOMC_CALENDAR_URL})")
+                except Exception as exc:
+                    st.warning(f"تقویم FOMC در دسترس نیست: {exc}")
+
+                st.caption(
+                    "این تقویم‌ها فقط پنجره زمان رویداد را نشان می‌دهند؛ "
+                    "زمان دقیق تصمیم در روز جلسه حدس زده نمی‌شود. "
+                    "سری‌های عددی کلان و تقویم BEA هنوز متصل نیستند."
+                )
 
             structure = detect_market_structure(raw, left_bars=3, right_bars=3)
             regime = classify_market_regime(data, structure)
