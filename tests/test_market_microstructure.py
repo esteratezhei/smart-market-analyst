@@ -47,6 +47,21 @@ class KrakenMicrostructureTests(unittest.TestCase):
         self.assertEqual(result["cvd_btc"], 1)
         self.assertEqual(result["cvd_usd"], 99)
 
+    def test_parses_native_kraken_trades_array_payload(self):
+        payload = {
+            "error": [],
+            "result": {
+                "XXBTZUSD": [
+                    ["100", "0.5", "1000", "b", "l", ""],
+                    ["101", "0.25", "1001", "s", "l", ""],
+                ],
+                "last": "1001",
+            },
+        }
+        parsed = parse_kraken_recent_trades(payload)
+        self.assertEqual(parsed["trade_count"], 2)
+        self.assertAlmostEqual(parsed["cvd_btc"], 0.25)
+
     def test_snapshot_marks_stale_trade_sample(self):
         book = parse_kraken_order_book(self.depth)
         trades = parse_kraken_recent_trades(self.trades)
