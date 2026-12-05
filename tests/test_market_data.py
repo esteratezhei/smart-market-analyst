@@ -197,6 +197,14 @@ class HistoricalArchiveTests(unittest.TestCase):
             load_kraken_ohlcvt_csv(csv)
 
 
+    def test_archive_loader_rejects_unexpected_column_count(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO("1767225600,100,110,95,105,12.5,20,extra\n")
+        with self.assertRaisesRegex(ValueError, "exactly 7 columns"):
+            load_kraken_ohlcvt_csv(csv)
+
     def test_archive_loader_rejects_fractional_trade_count(self):
         from io import StringIO
         from historical_data import load_kraken_ohlcvt_csv
