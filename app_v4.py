@@ -1,7 +1,10 @@
+from pathlib import Path
+
 import pandas as pd
 import requests
 import streamlit as st
 
+from historical_data import load_kraken_ohlcvt_csv, reconcile_archive_with_live
 from market_data import (
     aggregate_complete_utc_weeks,
     calculate_indicators,
@@ -14,6 +17,7 @@ st.title("تحلیلگر هوشمند بازار")
 st.caption("نسخه ۴ | زیرساخت داده بیت‌کوین — بدون سیگنال‌سازی تأییدنشده")
 
 SOURCE_URL = "https://api.kraken.com/0/public/OHLC"
+DATA_DIR = Path(__file__).resolve().parent / "data"
 TIMEFRAMES = {
     "4 ساعته": {"source_interval": 240, "minutes": 240},
     "روزانه": {"source_interval": 1440, "minutes": 1440},
@@ -33,9 +37,26 @@ def fetch_ohlc(interval: int) -> pd.DataFrame:
     return parse_kraken_ohlc_payload(response.json())
 
 
+@st.cache_data(show_spinner=False)
+def load_archive(interval: int) -> pd.DataFrame:
+    filename = "btc_4h.csv.gz" if interval == 240 else "btc_1d.csv.gz"
+    path = DATA_DIR / filename
+    if not path.is_file():
+        raise FileNotFoundError(f"Historical archive is missing: {filename}")
+    return load_kraken_ohlcvt_csv(path)
+
+
 @st.cache_data(ttl=300, show_spinner=False)
-def fetch_weekly() -> pd.DataFrame:
-    return aggregate_complete_utc_weeks(fetch_ohlc(1440))
+def fetch_combined(interval: int) -> tuple[pd.DataFrame, dict]:
+    archive = load_archive(interval)
+    live = fetch_ohlc(interval)
+    return reconcile_archive_with_live(archive, live)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def fetch_weekly() -> tuple[pd.DataFrame, dict]:
+    daily, diagnostics = fetch_combined(1440)
+    return aggregate_complete_utc_weeks(daily), diagnostics
 
 
 timeframe_label = st.selectbox("تایم‌فریم", list(TIMEFRAMES), index=1)
@@ -43,13 +64,18 @@ timeframe = TIMEFRAMES[timeframe_label]
 
 with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین از Kraken..."):
     try:
-        raw = fetch_weekly() if timeframe_label == "هفتگی" else fetch_ohlc(timeframe["source_interval"])
+        raw, diagnostics = (
+            fetch_weekly()
+            if timeframe_label == "هفتگی"
+            else fetch_combined(timeframe["source_interval"])
+        )
         errors, warnings = validate_ohlcv(raw, timeframe["minutes"])
 
         st.subheader("سلامت و کیفیت داده")
         st.caption(
-            "منبع: Kraken Spot OHLC | جفت‌ارز: XBT/USD | "
-            "کندل در حال تشکیل حذف شده است؛ کندل هفتگی از داده روزانه کامل ساخته می‌شود."
+            "منبع: آرشیو رسمی Kraken + API زنده Spot | جفت‌ارز: XBT/USD | "
+            "کندل در حال تشکیل حذف شده و هم‌پوشانی آرشیو/API پیش از ادغام کنترل می‌شود؛ "
+            "کندل هفتگی از داده روزانه ادغام‌شده ساخته می‌شود."
         )
 
         if errors:
@@ -62,6 +88,11 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             if not warnings:
                 st.success("کنترل‌های اولیه کیفیت داده بدون هشدار گذشتند.")
 
+            st.caption(
+                f"تطبیق آرشیو و API: {diagnostics['overlap_rows']:,} کندل مشترک | "
+                f"خطای بیشینه اختلاف عددی: {diagnostics['max_absolute_overlap_error']:.3g} | "
+                f"تعداد کل پس از ادغام: {diagnostics['merged_rows']:,}"
+            )
             data = calculate_indicators(raw)
             latest = data.iloc[-1]
             a, b, c, d = st.columns(4)
@@ -100,9 +131,8 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
         st.warning("تا رفع خطای منبع داده، هیچ تحلیل یا سیگنالی صادر نمی‌شود.")
 
 st.info(
-    "این نسخه هنوز موتور تشخیص کف/سقف، سیگنال خریدوفروش یا بک‌تست معتبر ندارد. "
-    "API عمومی Kraken فقط تاریخچه محدود اخیر را می‌دهد و بارگذاری آرشیو تاریخی هنوز پیاده‌سازی نشده است؛ "
-    "بنابراین داده فعلی برای نتیجه‌گیری چرخه‌ای بلندمدت یا بک‌تست چندساله کافی نیست. "
-    "درصد احتمال تا زمان اعتبارسنجی تاریخی نمایش داده نخواهد شد."
+    "تاریخچه رسمی BTC از ۲۰۱۳ به داده زنده متصل شده و اختلاف کندل‌های مشترک قبل از ادغام کنترل می‌شود. "
+    "این نسخه هنوز موتور تشخیص کف/سقف، سیگنال خریدوفروش یا بک‌تست معتبر ندارد؛ "
+    "تا تکمیل آزمون‌های تاریخی و خارج از نمونه، هیچ درصد احتمال یا سیگنال معاملاتی منتشر نمی‌شود."
 )
 st.caption("نسخه ۴ آزمایشی — داده عمومی؛ بدون توصیه سرمایه‌گذاری")
