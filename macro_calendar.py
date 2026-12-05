@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 
 BLS_CALENDAR_URL = "https://www.bls.gov/schedule/news_release/bls.ics"
+FOMC_CALENDAR_URL = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 RELEVANT_TERMS = (
     "consumer price index", "employment situation", "producer price index",
     "unemployment", "real earnings", "productivity and costs",
@@ -103,3 +104,53 @@ def parse_bls_ics(
                 current["SUMMARY"] = value
 
     return sorted(events, key=lambda event: event["starts_at_utc"])
+
+
+def parse_fomc_calendar(
+    html_text: str,
+    *,
+    now: datetime | None = None,
+    years_ahead: int = 2,
+) -> list[dict[str, str]]:
+    """Extract official FOMC meeting windows; no unlisted decision time is inferred."""
+    if not isinstance(html_text, str) or "FOMC Meetings" not in html_text:
+        raise ValueError("Invalid Federal Reserve FOMC calendar page.")
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware.")
+    current_year = now.astimezone(timezone.utc).year
+    plain = re.sub(r"<[^>]+>", " ", html_text)
+    plain = re.sub(r"\\s+", " ", _unescape(plain))
+    months = (
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+    )
+    meetings: list[dict[str, str]] = []
+    for year in range(current_year, current_year + years_ahead + 1):
+        heading = re.search(rf"\\b{year}\\s+FOMC Meetings\\b", plain)
+        if not heading:
+            continue
+        next_heading = re.search(r"\\b20\\d{2}\\s+FOMC Meetings\\b", plain[heading.end():])
+        section_end = heading.end() + next_heading.start() if next_heading else len(plain)
+        section = plain[heading.end():section_end]
+        for month_index, month in enumerate(months, start=1):
+            match = re.search(rf"\\b{month}\\s+(\\d{{1,2}})\\s*-\\s*(\\d{{1,2}})", section)
+            if not match:
+                continue
+            start_day, end_day = int(match.group(1)), int(match.group(2))
+            try:
+                start = date(year, month_index, start_day)
+                end = date(year, month_index, end_day)
+            except ValueError:
+                continue
+            if end < now.astimezone(timezone.utc).date():
+                continue
+            meetings.append({
+                "title": "FOMC meeting",
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+                "tentative": "true" if year > current_year else "false",
+                "source": "Federal Reserve official FOMC calendar",
+            })
+    unique = {item["start_date"]: item for item in meetings}
+    return sorted(unique.values(), key=lambda item: item["start_date"])
