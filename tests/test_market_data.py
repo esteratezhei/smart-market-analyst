@@ -88,5 +88,33 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual(float(flat_result["RSI14"].iloc[-1]), 50.0)
 
 
+    def test_parser_rejects_invalid_timestamp(self):
+        payload = {
+            "error": [],
+            "result": {
+                "XXBTZUSD": [
+                    ["not-a-timestamp", "100", "110", "95", "105", "102", "12", 20],
+                    [1767230000, "105", "112", "101", "108", "106", "14", 22],
+                    [1767234400, "108", "115", "104", "113", "110", "16", 24],
+                ],
+                "last": 1767234400,
+            },
+        }
+        with self.assertRaises(RuntimeError):
+            parse_kraken_ohlc_payload(payload)
+
+    def test_validation_detects_future_candle(self):
+        idx = pd.DatetimeIndex([pd.Timestamp("2026-01-03T00:00:00Z")])
+        frame = pd.DataFrame(
+            {"open": [100.0], "high": [105.0], "low": [95.0],
+             "close": [102.0], "volume": [1.0], "trades": [5.0]},
+            index=idx,
+        )
+        errors, _ = validate_ohlcv(
+            frame, 1440, now=pd.Timestamp("2026-01-01T00:00:00Z")
+        )
+        self.assertTrue(any("future" in item.lower() for item in errors))
+
+
 if __name__ == "__main__":
     unittest.main()
