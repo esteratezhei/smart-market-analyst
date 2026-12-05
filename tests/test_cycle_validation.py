@@ -17,10 +17,10 @@ class MajorTurnLabelTests(unittest.TestCase):
             close = pd.concat([close, pd.Series([90.] * (len(index) - len(close)))], ignore_index=True)
         close = close.astype(float)
         return pd.DataFrame({
-            "open": close,
-            "high": close * 1.01,
-            "low": close * 0.99,
-            "close": close,
+            "open": close.to_numpy(),
+            "high": (close * 1.01).to_numpy(),
+            "low": (close * 0.99).to_numpy(),
+            "close": close.to_numpy(),
             "volume": 1.0,
         }, index=index)
 
