@@ -20,8 +20,8 @@ TARGETS = {
 
 
 def _find_member(names: list[str], interval: int) -> str:
-    expected = f"xbtusd_{interval}.csv"
-    matches = [name for name in names if Path(name).name.lower() == expected]
+    expected = f"XBTUSD_{interval}.csv"
+    matches = [name for name in names if Path(name).name.lower() == expected.lower()]
     if len(matches) != 1:
         candidates = [
             name for name in names
