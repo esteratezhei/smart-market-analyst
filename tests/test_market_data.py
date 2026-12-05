@@ -140,3 +140,61 @@ class MarketDataTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class HistoricalArchiveTests(unittest.TestCase):
+    def test_headerless_kraken_archive_csv_loads_as_utc(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO(
+            "1767225600,100,110,95,105,12.5,20\\n"
+            "1767312000,105,112,101,108,14.5,22\\n"
+        )
+        frame = load_kraken_ohlcvt_csv(csv)
+        self.assertEqual(len(frame), 2)
+        self.assertEqual(str(frame.index.tz), "UTC")
+        self.assertEqual(float(frame.iloc[0]["close"]), 105.0)
+
+    def test_archive_loader_rejects_duplicate_timestamps(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO(
+            "1767225600,100,110,95,105,12.5,20\\n"
+            "1767225600,105,112,101,108,14.5,22\\n"
+        )
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            load_kraken_ohlcvt_csv(csv)
+
+    def test_archive_loader_rejects_invalid_ohlc_relationship(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO("1767225600,100,99,95,105,12.5,20\\n")
+        with self.assertRaisesRegex(ValueError, "high"):
+            load_kraken_ohlcvt_csv(csv)
+
+    def test_archive_loader_does_not_fill_missing_intervals(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO(
+            "1767225600,100,110,95,105,12.5,20\\n"
+            "1767398400,105,112,101,108,14.5,22\\n"
+        )
+        frame = load_kraken_ohlcvt_csv(csv)
+        self.assertEqual(len(frame), 2)
+        self.assertEqual(
+            (frame.index[1] - frame.index[0]).total_seconds(), 172800
+        )
+
+    def test_archive_loader_rejects_out_of_order_timestamps(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO(
+            "1767312000,100,110,95,105,12.5,20\\n"
+            "1767225600,105,112,101,108,14.5,22\\n"
+        )
+        with self.assertRaisesRegex(ValueError, "ascending"):
+            load_kraken_ohlcvt_csv(csv)
