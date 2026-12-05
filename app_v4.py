@@ -777,7 +777,7 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 approved_cycle_model_id=None,
             )
             st.subheader("خروجی موتور تصمیم‌گیری")
-            st.error("WAIT — فعلاً ورود یا خروج معاملاتی صادر نمی‌شود.")
+            st.info("WAIT — فعلاً ورود یا خروج معاملاتی صادر نمی‌شود.")
             st.write("**افق معاملاتی:** " + "؛ ".join(decision["tactical"]["blockers"]))
             st.write("**افق چرخه‌ای:** " + "؛ ".join(decision["cycle"]["blockers"]))
             st.caption(
