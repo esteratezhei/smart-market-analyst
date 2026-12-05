@@ -752,7 +752,7 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.subheader("حجم معاملات")
             st.bar_chart(data[["volume"]].rename(columns={"volume": "حجم"}))
             st.subheader("شاخص‌های محاسبه‌شده")
-            st.dataframe(data.tail(12).sort_index(ascending=False), use_container_width=True)
+            st.dataframe(data.tail(12).sort_index(ascending=False), width="stretch")
 
     except Exception as exc:
         st.error("دریافت یا پردازش داده ناموفق بود.")
