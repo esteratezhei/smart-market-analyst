@@ -279,9 +279,9 @@ class NormalizedHistoryTests(unittest.TestCase):
         from historical_data import load_kraken_history_csv
 
         csv = StringIO(
-            "time,open,high,low,close,volume,trades\\n"
-            "2026-01-01T00:00:00+00:00,100,110,95,105,12.5,20\\n"
-            "2026-01-01T04:00:00+00:00,105,112,101,108,14.5,22\\n"
+            "time,open,high,low,close,volume,trades\n"
+            "2026-01-01T00:00:00+00:00,100,110,95,105,12.5,20\n"
+            "2026-01-01T04:00:00+00:00,105,112,101,108,14.5,22\n"
         )
         frame = load_kraken_history_csv(csv)
         self.assertEqual(len(frame), 2)
@@ -298,10 +298,15 @@ class ArchiveLiveReconciliationTests(unittest.TestCase):
             "volume": [10.,11.,12.,13.,14.], "trades": [20.,21.,22.,23.,24.],
         }, index=idx)
         live = frame.iloc[2:].copy()
-        live.loc[live.index[-1], "close"] = 106.5
+        extra_index = pd.DatetimeIndex([idx[-1] + pd.Timedelta(hours=4)])
+        extra = pd.DataFrame({
+            "open": [106.], "high": [110.], "low": [105.],
+            "close": [107.], "volume": [15.], "trades": [25.],
+        }, index=extra_index)
+        live = pd.concat([live, extra])
         merged, info = reconcile_archive_with_live(frame, live)
-        self.assertEqual(len(merged), 5)
-        self.assertEqual(float(merged.iloc[-1]["close"]), 106.5)
+        self.assertEqual(len(merged), 6)
+        self.assertEqual(float(merged.iloc[-1]["close"]), 107.0)
         self.assertEqual(info["overlap_rows"], 3)
 
     def test_rejects_mismatched_overlap(self):
