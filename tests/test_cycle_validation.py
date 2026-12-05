@@ -3,6 +3,7 @@ import unittest
 import pandas as pd
 
 from cycle_validation import evaluate_turn_predictions, label_major_turns
+from scripts.evaluate_btc_cycle_events import apply_confirmation_cooldown
 
 
 class MajorTurnLabelTests(unittest.TestCase):
@@ -96,6 +97,46 @@ class TurnEvaluationTests(unittest.TestCase):
         top = result["by_turn_type"]["potential_top"]
         self.assertEqual(top["missed_reference_turns"], 1)
         self.assertIsNone(top["median_absolute_price_error_pct"])
+
+
+
+class ConfirmationCooldownTests(unittest.TestCase):
+    def _predictions(self):
+        return pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-01T00:00:00Z",
+             "pivot_price": 100., "reversal_confirmed_at": "2020-01-10T00:00:00Z"},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-05T00:00:00Z",
+             "pivot_price": 102., "reversal_confirmed_at": "2020-02-01T00:00:00Z"},
+            {"turn_type": "potential_top", "pivot_time": "2020-01-06T00:00:00Z",
+             "pivot_price": 110., "reversal_confirmed_at": "2020-01-20T00:00:00Z"},
+            {"turn_type": "potential_bottom", "pivot_time": "2020-03-01T00:00:00Z",
+             "pivot_price": 90., "reversal_confirmed_at": "2020-04-15T00:00:00Z"},
+        ])
+
+    def test_suppresses_only_same_type_events_inside_cooldown(self):
+        result = apply_confirmation_cooldown(self._predictions(), 60)
+        self.assertEqual(len(result), 3)
+        self.assertEqual(
+            result["turn_type"].tolist(),
+            ["potential_bottom", "potential_top", "potential_bottom"],
+        )
+
+    def test_zero_cooldown_preserves_every_row_and_order(self):
+        predictions = self._predictions()
+        result = apply_confirmation_cooldown(predictions, 0)
+        pd.testing.assert_frame_equal(result, predictions)
+
+    def test_negative_or_non_integer_cooldown_is_rejected(self):
+        for value in (-1, 1.5):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                apply_confirmation_cooldown(self._predictions(), value)
+
+    def test_missing_confirmation_time_is_rejected(self):
+        predictions = self._predictions()
+        predictions.loc[0, "reversal_confirmed_at"] = None
+        with self.assertRaises(ValueError):
+            apply_confirmation_cooldown(predictions, 30)
+
 
 
 if __name__ == "__main__":
