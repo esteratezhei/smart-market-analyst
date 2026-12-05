@@ -102,6 +102,11 @@ def _summarize_events(
 
 def evaluate_interval(frame: pd.DataFrame, interval: str) -> dict[str, object]:
     frame = frame.sort_index()
+    # Only the fixed 80-bar warm-up plus holdout is needed. Avoid recalculating
+    # descriptive channels over the entire pre-holdout history.
+    prior = frame.loc[frame.index < HOLDOUT_START].tail(WINDOW)
+    holdout_frame = frame.loc[frame.index >= HOLDOUT_START]
+    frame = pd.concat([prior, holdout_frame])
     action = detect_price_action(frame, window=WINDOW)
     holdout_positions = np.flatnonzero(frame.index >= HOLDOUT_START)
     last_usable = len(frame) - max(HORIZONS) - 1
