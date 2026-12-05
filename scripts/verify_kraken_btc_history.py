@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from historical_data import load_kraken_ohlcvt_csv
+from historical_data import load_kraken_history_csv
 
 DATA_DIR = ROOT / "data"
 METADATA_PATH = DATA_DIR / "kraken_btc_history_metadata.json"
@@ -56,7 +56,7 @@ def main() -> None:
         path = DATA_DIR / expected_item["file"]
         if not path.is_file():
             raise SystemExit(f"Missing historical data file: {path.name}")
-        frame = load_kraken_ohlcvt_csv(path)
+        frame = load_kraken_history_csv(path)
         if len(frame) != expected_item["rows"]:
             raise SystemExit(
                 f"{path.name}: expected {expected_item['rows']} rows, got {len(frame)}"
