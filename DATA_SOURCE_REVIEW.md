@@ -92,11 +92,13 @@ Kraken فعلاً «نامزد منبع اصلی» است، نه منبع نها
 - تقویم رسمی BLS یک فایل iCalendar عمومی دارد: `https://www.bls.gov/schedule/news_release/bls.ics`؛ خود BLS می‌گوید این تقویم بیشتر انتشارهای ملی را پوشش می‌دهد و در صورت نیاز به‌روزرسانی می‌شود.
 - parser داخلی رویدادهای CPI، Employment Situation، PPI، unemployment، real earnings و productivity را استخراج می‌کند، زمان‌های محلی را با timezone مشخص به UTC تبدیل می‌کند و فقط رویدادهای ۴۵ روز آینده را نمایش می‌دهد.
 - این اتصال صرفاً هشدار زمان انتشار است. مقدار واقعی داده، surprise نسبت به اجماع یا اثر جهت‌دار بازار را تولید نمی‌کند.
-- تقویم FOMC و BEA هنوز به اپ متصل نیستند؛ اتصال آن‌ها باید جداگانه با parsing/تست و ثبت زمان به‌روزرسانی انجام شود.
+- تقویم رسمی FOMC نیز اکنون به‌صورت پنجره دو روزه جلسه parse می‌شود؛ parser سال‌های جاری و بعدی را از صفحه رسمی می‌خواند و جلسات سال بعد را tentative علامت می‌زند. زمان دقیق اعلام تصمیم از روی تاریخ جلسه حدس زده نمی‌شود.
+- تقویم BEA هنوز به اپ متصل نیست؛ مقادیر سری‌های کلان همچنان unavailable تا اتصال رسمی point-in-time.
 
 منبع رسمی تقویم و توضیح به‌روزرسانی:
 - https://www.bls.gov/schedule/news_release/bls.ics
 - https://www.bls.gov/help/hlpiCAL.htm
+- https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
 
 ### تصمیم تکمیلی درباره دسترسی کلان (2026-12-05)
 
