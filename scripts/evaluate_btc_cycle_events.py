@@ -34,27 +34,41 @@ MAXIMUM_TIME_ERROR_DAYS = 45
 def apply_confirmation_cooldown(
     predictions: pd.DataFrame, cooldown_days: int
 ) -> pd.DataFrame:
-    """Keep the first causal event, then suppress same-type repeats temporarily."""
-    if cooldown_days < 0:
-        raise ValueError("cooldown_days must be non-negative.")
-    kept = []
-    for _, group in predictions.groupby("turn_type", sort=True):
-        group = group.sort_values("reversal_confirmed_at")
+    """Suppress same-type repeats inside a causal confirmation-time window."""
+    if not isinstance(cooldown_days, int) or cooldown_days < 0:
+        raise ValueError("cooldown_days must be a non-negative integer.")
+    required = {"turn_type", "reversal_confirmed_at"}
+    if required.difference(predictions.columns):
+        raise ValueError("Predictions are missing cooldown event columns.")
+    if predictions.empty or cooldown_days == 0:
+        return predictions.copy()
+
+    confirmed = pd.to_datetime(
+        predictions["reversal_confirmed_at"], utc=True, errors="raise"
+    )
+    if confirmed.isna().any():
+        raise ValueError("Confirmation timestamps cannot be missing.")
+
+    kept_positions = []
+    for turn_type in predictions["turn_type"].drop_duplicates():
+        positions = [
+            pos for pos, value in enumerate(predictions["turn_type"])
+            if value == turn_type
+        ]
+        positions.sort(key=lambda pos: confirmed.iloc[pos])
         last_kept = None
-        for row in group.itertuples(index=False):
-            confirmed = pd.Timestamp(row.reversal_confirmed_at)
-            if last_kept is None or confirmed - last_kept >= pd.Timedelta(days=cooldown_days):
-                kept.append(row.Index if hasattr(row, "Index") else row)
-                last_kept = confirmed
-    if not kept:
-        return predictions.iloc[0:0].copy()
-    # Keep original rows and their exact columns without reconstructing values.
-    kept_times = {(row.turn_type, row.pivot_time, row.reversal_confirmed_at) for row in kept}
-    mask = [
-        (row.turn_type, row.pivot_time, row.reversal_confirmed_at) in kept_times
-        for row in predictions.itertuples(index=False)
-    ]
-    return predictions.loc[mask].copy()
+        for pos in positions:
+            timestamp = confirmed.iloc[pos]
+            if (
+                last_kept is None
+                or timestamp - last_kept >= pd.Timedelta(days=cooldown_days)
+            ):
+                kept_positions.append(pos)
+                last_kept = timestamp
+
+    # Positional selection avoids assumptions about index labels or tuple fields.
+    kept_positions.sort()
+    return predictions.iloc[kept_positions].copy()
 
 
 def evaluate_daily_btc() -> dict[str, object]:
