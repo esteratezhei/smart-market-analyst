@@ -55,6 +55,25 @@ def filter_predictions_known_by(
     return predictions.loc[known].copy()
 
 
+def filter_events_by_pivot_window(
+    events: pd.DataFrame, start: pd.Timestamp, end: pd.Timestamp
+) -> pd.DataFrame:
+    """Select events by pivot time in a half-open UTC window [start, end)."""
+    if "pivot_time" not in events.columns:
+        raise ValueError("Events must contain pivot_time.")
+    start = pd.Timestamp(start)
+    end = pd.Timestamp(end)
+    if start.tzinfo is None or end.tzinfo is None:
+        raise ValueError("Event-window boundaries must be timezone-aware.")
+    start, end = start.tz_convert("UTC"), end.tz_convert("UTC")
+    if start >= end:
+        raise ValueError("Event-window start must be earlier than end.")
+    pivot_times = pd.to_datetime(events["pivot_time"], utc=True, errors="raise")
+    if pivot_times.isna().any():
+        raise ValueError("Event pivot times cannot be missing.")
+    return events.loc[(pivot_times >= start) & (pivot_times < end)].copy()
+
+
 def apply_confirmation_cooldown(
     predictions: pd.DataFrame, cooldown_days: int
 ) -> pd.DataFrame:
@@ -185,6 +204,14 @@ def evaluate_daily_btc() -> dict[str, object]:
     # reversals compared with wider causal structure pivots. These are
     # sensitivity diagnostics only; no best-performing combination is selected.
     major_cycle_sensitivity = {}
+    # A fixed chronological holdout is reported separately. No parameters are
+    # selected from this period; every prediction and reference label must
+    # have become knowable before its period's evaluation cutoff.
+    holdout_start = pd.Timestamp("2022-01-01", tz="UTC")
+    period_windows = {
+        "development_history": (candles.index[0], holdout_start),
+        "chronological_holdout": (holdout_start, evaluation_cutoff + pd.Timedelta(nanoseconds=1)),
+    }
     for reversal_pct in (0.35, 0.45, 0.55):
         major_labels = label_directional_change_turns(
             candles, reversal_pct=reversal_pct
@@ -213,9 +240,38 @@ def evaluate_daily_btc() -> dict[str, object]:
                 scale_turns, major_labels,
                 maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
             )
+            period_metrics = {}
+            for period_name, (period_start, period_end) in period_windows.items():
+                period_predictions = filter_events_by_pivot_window(
+                    scale_turns, period_start, period_end
+                )
+                period_labels = filter_events_by_pivot_window(
+                    major_labels, period_start, period_end
+                )
+                # A development/holdout event is eligible only if both the
+                # model and the retrospective reference were knowable by the
+                # end of that period. This prevents confirmation-time leakage.
+                maturity_cutoff = period_end - pd.Timedelta(nanoseconds=1)
+                period_predictions = filter_predictions_known_by(
+                    period_predictions, maturity_cutoff
+                )
+                period_labels = period_labels[
+                    pd.to_datetime(period_labels["label_confirmed_at"], utc=True)
+                    <= maturity_cutoff
+                ]
+                period_eval = evaluate_turn_predictions(
+                    period_predictions, period_labels,
+                    maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
+                )
+                period_metrics[period_name] = {
+                    "predictions": len(period_predictions),
+                    "reference_turns": len(period_labels),
+                    "by_turn_type": period_eval["by_turn_type"],
+                }
             scale_results[str(swing_bars)] = {
                 "predictions": len(scale_turns),
                 "by_turn_type": scale_eval["by_turn_type"],
+                "chronological_periods": period_metrics,
             }
         major_cycle_sensitivity[f"{int(reversal_pct * 100)}pct"] = {
             "reference_turns": len(major_labels),
