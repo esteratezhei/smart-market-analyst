@@ -263,6 +263,15 @@ class KrakenArchiveBootstrapTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "XBTUSD_240.csv"):
                 bootstrap_archive(archive_path, temp / "data")
 
+    def test_archive_loader_rejects_non_finite_values(self):
+        from io import StringIO
+        from historical_data import load_kraken_ohlcvt_csv
+
+        csv = StringIO("1767225600,inf,110,95,105,12.5,20\n")
+        with self.assertRaisesRegex(ValueError, "non-finite"):
+            load_kraken_ohlcvt_csv(csv)
+
+
 
 if __name__ == "__main__":
     unittest.main()
