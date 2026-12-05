@@ -1,0 +1,276 @@
+"""Retrospective major-turn labels and causal-event evaluation.
+
+Ground-truth labels use future price movement and are strictly evaluation-only.
+Predictions must be generated causally and timestamped when they became knowable.
+"""
+from __future__ import annotations
+
+import math
+
+import pandas as pd
+
+
+def _validate_candles(candles: pd.DataFrame) -> None:
+    required = {"high", "low"}
+    missing = required.difference(candles.columns)
+    if missing:
+        raise ValueError(f"Missing candle columns: {sorted(missing)}")
+    if candles.empty or not isinstance(candles.index, pd.DatetimeIndex):
+        raise ValueError("Candles must be a non-empty time-indexed DataFrame.")
+    if candles.index.tz is None or not candles.index.is_monotonic_increasing:
+        raise ValueError("Candle timestamps must be timezone-aware and ascending.")
+    if candles.index.has_duplicates:
+        raise ValueError("Duplicate candle timestamps are not allowed.")
+    prices = candles[["high", "low"]].astype(float)
+    if not all(prices[col].map(math.isfinite).all() for col in prices.columns):
+        raise ValueError("High/low prices must be finite.")
+    if (prices <= 0).any().any():
+        raise ValueError("High/low prices must be positive.")
+    if (prices["high"] < prices["low"]).any():
+        raise ValueError("Candle high cannot be below candle low.")
+
+
+def _separated_candidates(
+    candidates: list[dict[str, object]],
+    *,
+    turn_type: str,
+    minimum_days: int,
+) -> list[dict[str, object]]:
+    """Collapse nearby same-type candidates, retaining the most extreme."""
+    if not candidates:
+        return []
+    candidates = sorted(candidates, key=lambda row: row["pivot_time"])
+    groups: list[list[dict[str, object]]] = []
+    for candidate in candidates:
+        if (
+            not groups
+            or candidate["pivot_time"] - groups[-1][0]["pivot_time"]
+            >= pd.Timedelta(days=minimum_days)
+        ):
+            groups.append([candidate])
+        else:
+            groups[-1].append(candidate)
+
+    selected = []
+    for group in groups:
+        key = "pivot_price"
+        chooser = min if turn_type == "potential_bottom" else max
+        selected.append(chooser(group, key=lambda row: float(row[key])))
+    return selected
+
+
+def label_major_turns(
+    candles: pd.DataFrame,
+    *,
+    left_window_days: int = 45,
+    right_window_days: int = 45,
+    forward_horizon_days: int = 180,
+    minimum_reversal_pct: float = 0.25,
+    minimum_separation_days: int = 120,
+) -> pd.DataFrame:
+    """Create retrospective reference labels; never use these as live signals.
+
+    A bottom/top must be the lowest low/highest high in a symmetric local
+    window and be followed, within the full forward horizon, by at least the
+    configured percentage reversal. The label is knowable only in hindsight.
+    """
+    _validate_candles(candles)
+    for name, value in (
+        ("left_window_days", left_window_days),
+        ("right_window_days", right_window_days),
+        ("forward_horizon_days", forward_horizon_days),
+        ("minimum_separation_days", minimum_separation_days),
+    ):
+        if not isinstance(value, int) or value < 1:
+            raise ValueError(f"{name} must be a positive integer.")
+    if not math.isfinite(minimum_reversal_pct) or not 0 < minimum_reversal_pct < 1:
+        raise ValueError("minimum_reversal_pct must be between 0 and 1.")
+
+    index = candles.index
+    highs = candles["high"].astype(float).to_numpy()
+    lows = candles["low"].astype(float).to_numpy()
+    bottoms: list[dict[str, object]] = []
+    tops: list[dict[str, object]] = []
+
+    for i, pivot_time in enumerate(index):
+        left_start = index.searchsorted(
+            pivot_time - pd.Timedelta(days=left_window_days), side="left"
+        )
+        right_end_time = pivot_time + pd.Timedelta(days=right_window_days)
+        local_end = index.searchsorted(right_end_time, side="right") - 1
+        future_end_time = pivot_time + pd.Timedelta(days=forward_horizon_days)
+        future_end = index.searchsorted(future_end_time, side="right") - 1
+
+        # Require complete left/right context and the complete future horizon.
+        if left_start >= i or local_end <= i or future_end <= i:
+            continue
+        if index[local_end] < right_end_time or index[future_end] < future_end_time:
+            continue
+
+        local_lows = lows[left_start:local_end + 1]
+        local_highs = highs[left_start:local_end + 1]
+        future_highs = highs[i + 1:future_end + 1]
+        future_lows = lows[i + 1:future_end + 1]
+
+        if (
+            i - left_start == int(local_lows.argmin())
+            and float(future_highs.max()) >= lows[i] * (1 + minimum_reversal_pct)
+        ):
+            target = lows[i] * (1 + minimum_reversal_pct)
+            hit_offsets = [
+                offset for offset, value in enumerate(future_highs, start=i + 1)
+                if value >= target
+            ]
+            bottoms.append({
+                "turn_type": "potential_bottom",
+                "pivot_time": pivot_time,
+                "pivot_price": float(lows[i]),
+                "label_confirmed_at": index[hit_offsets[0]],
+            })
+
+        if (
+            i - left_start == int(local_highs.argmax())
+            and float(future_lows.min()) <= highs[i] * (1 - minimum_reversal_pct)
+        ):
+            target = highs[i] * (1 - minimum_reversal_pct)
+            hit_offsets = [
+                offset for offset, value in enumerate(future_lows, start=i + 1)
+                if value <= target
+            ]
+            tops.append({
+                "turn_type": "potential_top",
+                "pivot_time": pivot_time,
+                "pivot_price": float(highs[i]),
+                "label_confirmed_at": index[hit_offsets[0]],
+            })
+
+    selected = (
+        _separated_candidates(
+            bottoms, turn_type="potential_bottom",
+            minimum_days=minimum_separation_days,
+        )
+        + _separated_candidates(
+            tops, turn_type="potential_top",
+            minimum_days=minimum_separation_days,
+        )
+    )
+    columns = ["turn_type", "pivot_time", "pivot_price", "label_confirmed_at"]
+    if not selected:
+        return pd.DataFrame(columns=columns)
+    return pd.DataFrame(selected, columns=columns).sort_values(
+        "pivot_time"
+    ).reset_index(drop=True)
+
+
+def evaluate_turn_predictions(
+    predictions: pd.DataFrame,
+    labels: pd.DataFrame,
+    *,
+    maximum_time_error_days: int = 45,
+) -> dict[str, object]:
+    """One-to-one event matching and timing/price error metrics."""
+    if not isinstance(maximum_time_error_days, int) or maximum_time_error_days < 0:
+        raise ValueError("maximum_time_error_days must be a non-negative integer.")
+    prediction_columns = {
+        "turn_type", "pivot_time", "pivot_price", "reversal_confirmed_at"
+    }
+    label_columns = {"turn_type", "pivot_time", "pivot_price"}
+    if prediction_columns.difference(predictions.columns):
+        raise ValueError("Predictions are missing required event columns.")
+    if label_columns.difference(labels.columns):
+        raise ValueError("Labels are missing required event columns.")
+
+    valid_types = {"potential_bottom", "potential_top"}
+    if not set(predictions["turn_type"]).issubset(valid_types):
+        raise ValueError("Predictions contain an unknown turn_type.")
+    if not set(labels["turn_type"]).issubset(valid_types):
+        raise ValueError("Labels contain an unknown turn_type.")
+
+    pred = predictions.copy().reset_index(drop=True)
+    truth = labels.copy().reset_index(drop=True)
+    for frame, columns in (
+        (pred, ["pivot_time", "reversal_confirmed_at"]),
+        (truth, ["pivot_time"]),
+    ):
+        for column in columns:
+            frame[column] = pd.to_datetime(frame[column], utc=True, errors="raise")
+        frame["pivot_price"] = pd.to_numeric(frame["pivot_price"], errors="raise")
+        if not frame["pivot_price"].map(math.isfinite).all() or (frame["pivot_price"] <= 0).any():
+            raise ValueError("Event pivot prices must be finite and positive.")
+
+    matched_rows = []
+    summary = {}
+    tolerance = pd.Timedelta(days=maximum_time_error_days)
+
+    for turn_type in sorted(valid_types):
+        pred_ids = list(pred.index[pred["turn_type"] == turn_type])
+        truth_ids = list(truth.index[truth["turn_type"] == turn_type])
+        possible = []
+        for pred_id in pred_ids:
+            for truth_id in truth_ids:
+                error = abs(pred.loc[pred_id, "pivot_time"] - truth.loc[truth_id, "pivot_time"])
+                if error <= tolerance:
+                    possible.append((error, pred_id, truth_id))
+        possible.sort(key=lambda item: (item[0], item[1], item[2]))
+        used_predictions: set[int] = set()
+        used_labels: set[int] = set()
+        for error, pred_id, truth_id in possible:
+            if pred_id in used_predictions or truth_id in used_labels:
+                continue
+            used_predictions.add(pred_id)
+            used_labels.add(truth_id)
+            predicted = pred.loc[pred_id]
+            actual = truth.loc[truth_id]
+            matched_rows.append({
+                "turn_type": turn_type,
+                "prediction_pivot_time": predicted["pivot_time"],
+                "label_pivot_time": actual["pivot_time"],
+                "absolute_time_error_days": error.total_seconds() / 86400.0,
+                "signed_confirmation_lag_days": (
+                    predicted["reversal_confirmed_at"] - actual["pivot_time"]
+                ).total_seconds() / 86400.0,
+                "absolute_price_error_pct": abs(
+                    float(predicted["pivot_price"]) / float(actual["pivot_price"]) - 1
+                ) * 100.0,
+            })
+
+        tp = len(used_predictions)
+        fp = len(pred_ids) - tp
+        fn = len(truth_ids) - len(used_labels)
+        precision = tp / (tp + fp) if tp + fp else None
+        recall = tp / (tp + fn) if tp + fn else None
+        f1 = (
+            2 * precision * recall / (precision + recall)
+            if precision is not None and recall is not None and precision + recall
+            else None
+        )
+        matched_type = [row for row in matched_rows if row["turn_type"] == turn_type]
+
+        def median_or_none(key: str):
+            values = [float(row[key]) for row in matched_type]
+            return float(pd.Series(values).median()) if values else None
+
+        summary[turn_type] = {
+            "predictions": len(pred_ids),
+            "reference_turns": len(truth_ids),
+            "matched": tp,
+            "false_positives": fp,
+            "missed_reference_turns": fn,
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "median_absolute_time_error_days": median_or_none("absolute_time_error_days"),
+            "median_signed_confirmation_lag_days": median_or_none("signed_confirmation_lag_days"),
+            "median_absolute_price_error_pct": median_or_none("absolute_price_error_pct"),
+        }
+
+    return {
+        "maximum_time_error_days": maximum_time_error_days,
+        "by_turn_type": summary,
+        "matches": pd.DataFrame(matched_rows),
+        "interpretation": (
+            "Reference labels use future prices and are evaluation-only. "
+            "Matched predictions must be generated causally; metrics do not "
+            "establish a tradable edge or calibrated probability."
+        ),
+    }
