@@ -22,6 +22,10 @@ on:
       - "scripts/**"
       - ".github/workflows/kraken-data-health.yml"
 
+concurrency:
+  group: v4-data-health-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
