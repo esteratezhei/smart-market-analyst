@@ -205,20 +205,41 @@ def evaluate_turn_predictions(
     for turn_type in sorted(valid_types):
         pred_ids = list(pred.index[pred["turn_type"] == turn_type])
         truth_ids = list(truth.index[truth["turn_type"] == turn_type])
-        possible = []
-        for pred_id in pred_ids:
-            for truth_id in truth_ids:
+        # Dynamic programming finds maximum-cardinality, minimum-error
+        # order-preserving matches. Greedy nearest-edge matching can miss
+        # valid pairs when several events fall inside overlapping windows.
+        pred_ids.sort(key=lambda event_id: pred.loc[event_id, "pivot_time"])
+        truth_ids.sort(key=lambda event_id: truth.loc[event_id, "pivot_time"])
+        n_pred, n_truth = len(pred_ids), len(truth_ids)
+        dp = [[(0, 0.0, ()) for _ in range(n_truth + 1)] for _ in range(n_pred + 1)]
+
+        def better(left, right):
+            if left[0] != right[0]:
+                return left if left[0] > right[0] else right
+            if abs(left[1] - right[1]) > 1e-12:
+                return left if left[1] < right[1] else right
+            return left if left[2] <= right[2] else right
+
+        for i in range(1, n_pred + 1):
+            for j in range(1, n_truth + 1):
+                best = better(dp[i - 1][j], dp[i][j - 1])
+                pred_id, truth_id = pred_ids[i - 1], truth_ids[j - 1]
                 error = abs(pred.loc[pred_id, "pivot_time"] - truth.loc[truth_id, "pivot_time"])
                 if error <= tolerance:
-                    possible.append((error, pred_id, truth_id))
-        possible.sort(key=lambda item: (item[0], item[1], item[2]))
-        used_predictions: set[int] = set()
-        used_labels: set[int] = set()
-        for error, pred_id, truth_id in possible:
-            if pred_id in used_predictions or truth_id in used_labels:
-                continue
-            used_predictions.add(pred_id)
-            used_labels.add(truth_id)
+                    previous = dp[i - 1][j - 1]
+                    candidate = (
+                        previous[0] + 1,
+                        previous[1] + error.total_seconds(),
+                        previous[2] + ((pred_id, truth_id),),
+                    )
+                    best = better(best, candidate)
+                dp[i][j] = best
+
+        matched_pairs = dp[n_pred][n_truth][2]
+        used_predictions = {pair[0] for pair in matched_pairs}
+        used_labels = {pair[1] for pair in matched_pairs}
+        for pred_id, truth_id in matched_pairs:
+            error = abs(pred.loc[pred_id, "pivot_time"] - truth.loc[truth_id, "pivot_time"])
             predicted = pred.loc[pred_id]
             actual = truth.loc[truth_id]
             matched_rows.append({
