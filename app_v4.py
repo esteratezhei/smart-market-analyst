@@ -4,6 +4,7 @@ import pandas as pd
 import requests
 import streamlit as st
 
+from cycle_events import detect_structural_turns
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
 from market_structure import detect_market_structure
@@ -132,6 +133,34 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                     f"{events.index[-1].strftime('%Y-%m-%d %H:%M UTC')} تأیید شده است."
                 )
             st.caption("دلایل طبقه‌بندی: " + "؛ ".join(regime["reasons"]))
+
+            turns = detect_structural_turns(structure)
+            bottoms = turns[turns["turn_type"] == "potential_bottom"]
+            tops = turns[turns["turn_type"] == "potential_top"]
+            latest_bottom = bottoms.iloc[-1] if not bottoms.empty else None
+            latest_top = tops.iloc[-1] if not tops.empty else None
+            t1, t2 = st.columns(2)
+            t1.metric(
+                "آخرین تأیید تغییر ساختار صعودی",
+                "ثبت نشده" if latest_bottom is None else f"${latest_bottom['pivot_price']:,.2f}",
+                help="قیمت سوئینگ کف؛ رویداد CHOCH صعودی پس از تأیید چند کندل ثبت شده است.",
+            )
+            t2.metric(
+                "آخرین تأیید تغییر ساختار نزولی",
+                "ثبت نشده" if latest_top is None else f"${latest_top['pivot_price']:,.2f}",
+                help="قیمت سوئینگ سقف؛ رویداد CHOCH نزولی پس از تأیید چند کندل ثبت شده است.",
+            )
+            if latest_bottom is not None or latest_top is not None:
+                st.caption(
+                    "زمان آخرین تأیید صعودی: "
+                    + ("ثبت نشده" if latest_bottom is None else bottoms.index[-1].strftime("%Y-%m-%d %H:%M UTC"))
+                    + " | زمان آخرین تأیید نزولی: "
+                    + ("ثبت نشده" if latest_top is None else tops.index[-1].strftime("%Y-%m-%d %H:%M UTC"))
+                )
+            st.caption(
+                "این رویدادها تأیید تغییر ساختارند، نه اثبات کف یا سقف چرخه‌ای؛ "
+                "پس از وقوع نیز امکان ادامه روند قبلی وجود دارد."
+            )
             st.caption(
                 "سوئینگ‌ها فقط پس از بسته‌شدن سه کندل سمت راست تأیید می‌شوند. "
                 "این بخش ساختار بازار را توصیف می‌کند و به‌تنهایی سیگنال خرید یا فروش نیست."
