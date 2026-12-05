@@ -80,6 +80,14 @@ def evaluate_daily_btc() -> dict[str, object]:
         predictions["reversal_confirmed_at"] = pd.Series(dtype="datetime64[ns, UTC]")
     labels = label_major_turns(candles, **LABEL_CONFIG)
 
+    # Do not score recent predictions whose full reference horizon has not elapsed.
+    evaluation_cutoff = candles.index[-1] - pd.Timedelta(
+        days=LABEL_CONFIG["forward_horizon_days"]
+    )
+    mature_mask = pd.to_datetime(predictions["pivot_time"], utc=True) <= evaluation_cutoff
+    censored_predictions = int((~mature_mask).sum())
+    predictions = predictions.loc[mature_mask].copy()
+
     # Independent reference benchmark: close-only directional-change labels.
     # This avoids reusing the symmetric wick-extrema definition above.
     directional_labels = label_directional_change_turns(
@@ -93,14 +101,6 @@ def evaluate_daily_btc() -> dict[str, object]:
         predictions, directional_labels,
         maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
     )
-
-    # Do not score recent predictions whose full reference horizon has not elapsed.
-    evaluation_cutoff = candles.index[-1] - pd.Timedelta(
-        days=LABEL_CONFIG["forward_horizon_days"]
-    )
-    mature_mask = pd.to_datetime(predictions["pivot_time"], utc=True) <= evaluation_cutoff
-    censored_predictions = int((~mature_mask).sum())
-    predictions = predictions.loc[mature_mask].copy()
 
     result = evaluate_turn_predictions(
         predictions, labels,
