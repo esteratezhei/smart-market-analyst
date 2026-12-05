@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from cycle_validation import evaluate_turn_predictions, label_major_turns
+from cycle_validation import (\n    evaluate_turn_predictions, label_directional_change_turns, label_major_turns,\n)
 from scripts.evaluate_btc_cycle_events import apply_confirmation_cooldown
 
 
@@ -50,6 +50,25 @@ class MajorTurnLabelTests(unittest.TestCase):
     def test_rejects_bad_reversal_threshold(self):
         with self.assertRaisesRegex(ValueError, "between 0 and 1"):
             label_major_turns(self._synthetic_cycle(), minimum_reversal_pct=1.0)
+
+    def test_directional_change_labels_use_close_only_confirmed_reversals(self):
+        index = pd.date_range("2022-01-01", periods=9, freq="D", tz="UTC")
+        close = [100, 90, 80, 90, 100, 110, 100, 90, 80]
+        candles = pd.DataFrame({
+            "open": close, "high": [x * 1.05 for x in close],
+            "low": [x * 0.95 for x in close], "close": close,
+        }, index=index)
+        labels = label_directional_change_turns(candles, reversal_pct=0.20)
+        self.assertEqual(labels["turn_type"].tolist(), [
+            "potential_bottom", "potential_top"
+        ])
+        self.assertEqual(labels.iloc[0]["pivot_price"], 80.0)
+        self.assertEqual(labels.iloc[0]["pivot_time"], index[2])
+        self.assertGreater(labels.iloc[0]["label_confirmed_at"], labels.iloc[0]["pivot_time"])
+
+    def test_directional_change_rejects_invalid_threshold(self):
+        with self.assertRaisesRegex(ValueError, "between 0 and 1"):
+            label_directional_change_turns(self._synthetic_cycle(), reversal_pct=0)
 
 
 class TurnEvaluationTests(unittest.TestCase):
