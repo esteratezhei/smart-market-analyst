@@ -47,7 +47,12 @@ class MajorTurnLabelTests(unittest.TestCase):
         # The reference cannot be known until both the right-side local window
         # and the forward reversal condition have completed.
         self.assertTrue((
-            labels["label_confirmed_at"] >= labels["pivot_time"] + pd.Timedelta(days=20)
+            labels["label_confirmed_at"] >= labels["pivot_time"] + pd.Timedelta(days=180)
+        ).all())
+        # The selected extreme is not knowable until the separation cluster
+        # and the full forward horizon of any competing candidate have matured.
+        self.assertTrue((
+            labels["label_confirmed_at"] >= labels["pivot_time"] + pd.Timedelta(days=180)
         ).all())
 
     def test_requires_full_forward_horizon(self):
