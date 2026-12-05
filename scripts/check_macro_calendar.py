@@ -37,43 +37,51 @@ def main() -> None:
         response.raise_for_status()
         events = parse_bls_ics(response.text, now=now, days_ahead=45)
         source = "BLS official iCalendar"
+        unavailable_months = []
     except Exception as ics_error:
-        try:
-            cursor = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
-            end_date = now + timedelta(days=45)
-            events = []
-            while cursor <= end_date:
-                url = BLS_SCHEDULE_URL_TEMPLATE.format(
-                    year=cursor.year, month=cursor.month
-                )
+        cursor = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
+        end_date = now + timedelta(days=45)
+        events = []
+        unavailable_months = []
+        while cursor <= end_date:
+            url = BLS_SCHEDULE_URL_TEMPLATE.format(
+                year=cursor.year, month=cursor.month
+            )
+            try:
                 response = requests.get(
                     url,
                     headers={"User-Agent": "Mozilla/5.0 SmartMarketAnalyst/4.0"},
-                    timeout=12,
+                    timeout=8,
                 )
                 response.raise_for_status()
                 events.extend(
                     parse_bls_schedule_html(response.text, now=now, days_ahead=45)
                 )
-                if cursor.month == 12:
-                    cursor = datetime(cursor.year + 1, 1, 1, tzinfo=timezone.utc)
-                else:
-                    cursor = datetime(cursor.year, cursor.month + 1, 1, tzinfo=timezone.utc)
-            unique = {(event["starts_at_utc"], event["title"]): event for event in events}
-            events = sorted(unique.values(), key=lambda event: event["starts_at_utc"])
-            source = "BLS official monthly HTML schedule"
-        except Exception as html_error:
+            except Exception as exc:
+                unavailable_months.append({
+                    "month": f"{cursor.year}-{cursor.month:02d}",
+                    "error": str(exc),
+                })
+            if cursor.month == 12:
+                cursor = datetime(cursor.year + 1, 1, 1, tzinfo=timezone.utc)
+            else:
+                cursor = datetime(cursor.year, cursor.month + 1, 1, tzinfo=timezone.utc)
+        unique = {(event["starts_at_utc"], event["title"]): event for event in events}
+        events = sorted(unique.values(), key=lambda event: event["starts_at_utc"])
+        source = "BLS official monthly HTML schedule"
+        if not events:
             result["sources"]["BLS"] = {
                 "status": "unavailable",
                 "ics_error": str(ics_error),
-                "html_error": str(html_error),
+                "monthly_page_errors": unavailable_months,
             }
         else:
             result["sources"]["BLS"] = {
-                "status": "ok",
+                "status": "partial" if unavailable_months else "ok",
                 "source": source,
                 "events_found": len(events),
-                "next_event": events[0] if events else None,
+                "next_event": events[0],
+                "unavailable_months": unavailable_months,
             }
     else:
         result["sources"]["BLS"] = {
