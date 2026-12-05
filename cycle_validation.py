@@ -162,6 +162,86 @@ def label_major_turns(
     ).reset_index(drop=True)
 
 
+
+def label_directional_change_turns(
+    candles: pd.DataFrame,
+    *,
+    reversal_pct: float = 0.25,
+) -> pd.DataFrame:
+    """Build an independent close-only directional-change reference series.
+
+    A pivot is recorded only after a subsequent close reverses by the
+    configured fraction from the running extreme. This is retrospective
+    evaluation data, never a live signal. Unlike label_major_turns, it does
+    not use a symmetric local-extrema window or wick prices.
+    """
+    if not math.isfinite(reversal_pct) or not 0 < reversal_pct < 1:
+        raise ValueError("reversal_pct must be between 0 and 1.")
+    _validate_candles(candles)
+    closes = candles["close"].astype(float).to_numpy()
+    if not all(math.isfinite(value) and value > 0 for value in closes):
+        raise ValueError("Close prices must be finite and positive.")
+    index = candles.index
+
+    direction = 0
+    low_idx = high_idx = 0
+    rows: list[dict[str, object]] = []
+    for i in range(1, len(closes)):
+        price = float(closes[i])
+        if direction == 0:
+            if price < closes[low_idx]:
+                low_idx = i
+            if price > closes[high_idx]:
+                high_idx = i
+            rise = price >= closes[low_idx] * (1 + reversal_pct)
+            fall = price <= closes[high_idx] * (1 - reversal_pct)
+            if rise and (not fall or i - low_idx >= i - high_idx):
+                rows.append({
+                    "turn_type": "potential_bottom",
+                    "pivot_time": index[low_idx],
+                    "pivot_price": float(closes[low_idx]),
+                    "label_confirmed_at": index[i],
+                })
+                direction = 1
+                high_idx = i
+            elif fall:
+                rows.append({
+                    "turn_type": "potential_top",
+                    "pivot_time": index[high_idx],
+                    "pivot_price": float(closes[high_idx]),
+                    "label_confirmed_at": index[i],
+                })
+                direction = -1
+                low_idx = i
+        elif direction == 1:
+            if price > closes[high_idx]:
+                high_idx = i
+            if price <= closes[high_idx] * (1 - reversal_pct):
+                rows.append({
+                    "turn_type": "potential_top",
+                    "pivot_time": index[high_idx],
+                    "pivot_price": float(closes[high_idx]),
+                    "label_confirmed_at": index[i],
+                })
+                direction = -1
+                low_idx = i
+        else:
+            if price < closes[low_idx]:
+                low_idx = i
+            if price >= closes[low_idx] * (1 + reversal_pct):
+                rows.append({
+                    "turn_type": "potential_bottom",
+                    "pivot_time": index[low_idx],
+                    "pivot_price": float(closes[low_idx]),
+                    "label_confirmed_at": index[i],
+                })
+                direction = 1
+                high_idx = i
+
+    columns = ["turn_type", "pivot_time", "pivot_price", "label_confirmed_at"]
+    return pd.DataFrame(rows, columns=columns)
+
+
 def evaluate_turn_predictions(
     predictions: pd.DataFrame,
     labels: pd.DataFrame,
