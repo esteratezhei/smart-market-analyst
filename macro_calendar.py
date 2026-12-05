@@ -120,21 +120,21 @@ def parse_fomc_calendar(
         raise ValueError("now must be timezone-aware.")
     current_year = now.astimezone(timezone.utc).year
     plain = re.sub(r"<[^>]+>", " ", html_text)
-    plain = re.sub(r"\\s+", " ", _unescape(plain))
+    plain = re.sub(r"\s+", " ", _unescape(plain))
     months = (
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     )
     meetings: list[dict[str, str]] = []
     for year in range(current_year, current_year + years_ahead + 1):
-        heading = re.search(rf"\\b{year}\\s+FOMC Meetings\\b", plain)
+        heading = re.search(rf"\b{year}\s+FOMC Meetings\b", plain)
         if not heading:
             continue
-        next_heading = re.search(r"\\b20\\d{2}\\s+FOMC Meetings\\b", plain[heading.end():])
+        next_heading = re.search(r"\b20\d{2}\s+FOMC Meetings\b", plain[heading.end():])
         section_end = heading.end() + next_heading.start() if next_heading else len(plain)
         section = plain[heading.end():section_end]
         for month_index, month in enumerate(months, start=1):
-            match = re.search(rf"\\b{month}\\s+(\\d{{1,2}})\\s*-\\s*(\\d{{1,2}})", section)
+            match = re.search(rf"\b{month}\s+(\d{{1,2}})\s*-\s*(\d{{1,2}})", section)
             if not match:
                 continue
             start_day, end_day = int(match.group(1)), int(match.group(2))
