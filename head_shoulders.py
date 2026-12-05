@@ -77,8 +77,8 @@ def detect_head_shoulders(
                 candidate = None
             elif candidate["kind"] == "top":
                 invalid = close[i] > candidate["invalidation"]
-                prev_neck = candidate["neckline_at(i-1)"]
-                now_neck = candidate["neckline_at(i)"]
+                prev_neck = candidate["neckline_at"](i - 1)
+                now_neck = candidate["neckline_at"](i)
                 broken = (
                     i > candidate["confirmed_i"]
                     and np.isfinite(previous_close[i])
@@ -91,8 +91,8 @@ def detect_head_shoulders(
                     event = "HEAD_AND_SHOULDERS_BREAK_DOWN"
             else:
                 invalid = close[i] < candidate["invalidation"]
-                prev_neck = candidate["neckline_at(i-1)"]
-                now_neck = candidate["neckline_at(i)"]
+                prev_neck = candidate["neckline_at"](i - 1)
+                now_neck = candidate["neckline_at"](i)
                 broken = (
                     i > candidate["confirmed_i"]
                     and np.isfinite(previous_close[i])
@@ -109,7 +109,7 @@ def detect_head_shoulders(
             out.iloc[i, out.columns.get_loc("pattern_state")] = (
                 "تکمیل سر و شانه" if candidate["kind"] == "top" else "تکمیل سر و شانه معکوس"
             )
-            neck = candidate["neckline_at(i)"]
+            neck = candidate["neckline_at"](i)
             depth = candidate["depth"]
             target = neck - depth if candidate["kind"] == "top" else neck + depth
             out.iloc[i, out.columns.get_loc("neckline")] = neck
@@ -165,8 +165,6 @@ def detect_head_shoulders(
                             "depth": depth,
                             "neckline_at": lambda pos, m=slope, b=intercept: m * pos + b,
                         }
-                        candidate["neckline_at(i)"] = lambda pos, fn=candidate["neckline_at"]: fn(pos)
-                        candidate["neckline_at(i-1)"] = lambda pos, fn=candidate["neckline_at"]: fn(pos)
                 elif kinds == "LHLHL":
                     left_shoulder, left_neck, head, right_neck, right_shoulder = prices
                     shoulder_close = abs(left_shoulder - right_shoulder) <= shoulder_tolerance_atr * current_atr
@@ -184,8 +182,6 @@ def detect_head_shoulders(
                             "depth": depth,
                             "neckline_at": lambda pos, m=slope, b=intercept: m * pos + b,
                         }
-                        candidate["neckline_at(i)"] = lambda pos, fn=candidate["neckline_at"]: fn(pos)
-                        candidate["neckline_at(i-1)"] = lambda pos, fn=candidate["neckline_at"]: fn(pos)
 
         if candidate is not None and out["pattern_event"].iloc[i] == "":
             out.iloc[i, out.columns.get_loc("pattern_state")] = (
