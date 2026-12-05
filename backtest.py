@@ -16,6 +16,7 @@ def run_long_flat_backtest(
     *,
     fee_bps: float = 10.0,
     slippage_bps: float = 5.0,
+    initial_position: int = 0,
 ) -> tuple[pd.DataFrame, dict[str, float | int | str]]:
     """Backtest a close-generated 0/1 exposure using next-open execution.
 
@@ -38,6 +39,8 @@ def run_long_flat_backtest(
         raise ValueError("Target exposure cannot contain missing values.")
     if not target_exposure.isin([0, 1]).all():
         raise ValueError("Only spot long/flat exposure values 0 and 1 are supported.")
+    if initial_position not in (0, 1):
+        raise ValueError("initial_position must be 0 or 1.")
     for name, value in (("fee_bps", fee_bps), ("slippage_bps", slippage_bps)):
         if not math.isfinite(value) or value < 0:
             raise ValueError(f"{name} must be a finite non-negative number.")
@@ -55,8 +58,8 @@ def run_long_flat_backtest(
         raise ValueError("Invalid candle low relationship.")
 
     signal = target_exposure.astype(float)
-    position = signal.shift(1).fillna(0.0)
-    previous_position = position.shift(1).fillna(0.0)
+    position = signal.shift(1).fillna(float(initial_position))
+    previous_position = position.shift(1).fillna(float(initial_position))
     previous_close = prices["close"].shift(1)
 
     gap_return = previous_position * (prices["open"] / previous_close - 1.0)
