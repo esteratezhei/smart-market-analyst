@@ -269,87 +269,89 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             )
 
             with st.expander("شاخص‌های کلان آمریکا — آخرین داده منتشرشده", expanded=False):
-                try:
-                    macro = fetch_fred_macro_context()
-                    macro_ids = ["FEDFUNDS", "CPI_YOY", "UNRATE", "DGS2", "DTWEXBGS"]
-                    labels = st.columns(5)
-                    for column, series_id in zip(labels, macro_ids):
-                        item = macro[series_id]
-                        value = item["value"]
-                        if value is None:
-                            shown = "ناموجود"
-                        elif item["unit"] == "%":
-                            shown = f"{value:.2f}٪"
-                        else:
-                            shown = f"{value:.2f}"
-                        status = "کهنه" if item["status"] == "stale" else (
-                            "موجود" if item["status"] == "fresh" else "ناکافی"
+                if st.toggle("بارگذاری شاخص‌های کلان", key="load_macro_context"):
+                    try:
+                        macro = fetch_fred_macro_context()
+                        macro_ids = ["FEDFUNDS", "CPI_YOY", "UNRATE", "DGS2", "DTWEXBGS"]
+                        labels = st.columns(5)
+                        for column, series_id in zip(labels, macro_ids):
+                            item = macro[series_id]
+                            value = item["value"]
+                            if value is None:
+                                shown = "ناموجود"
+                            elif item["unit"] == "%":
+                                shown = f"{value:.2f}٪"
+                            else:
+                                shown = f"{value:.2f}"
+                            status = "کهنه" if item["status"] == "stale" else (
+                                "موجود" if item["status"] == "fresh" else "ناکافی"
+                            )
+                            column.metric(item["label"], shown, help=f"وضعیت: {status} | تاریخ مشاهده: {item['observation_date']}")
+                        dates = [
+                            f"{macro[k]['label']}: {macro[k]['observation_date'] or 'ناموجود'}"
+                            for k in macro_ids
+                        ]
+                        st.caption(" | ".join(dates))
+                        stale_items = [macro[k]["label"] for k in macro_ids if macro[k]["status"] == "stale"]
+                        missing_items = [macro[k]["label"] for k in macro_ids if macro[k]["status"] == "unavailable"]
+                        if stale_items:
+                            st.warning("داده کهنه: " + "، ".join(stale_items))
+                        if missing_items:
+                            st.warning("داده در دسترس نیست: " + "، ".join(missing_items))
+                        st.markdown(f"[منبع رسمی سری‌های FRED]({FRED_CSV_URL})")
+                        st.caption(
+                            "این مقادیر فقط زمینه کلان‌اند. تاریخ مشاهده با تاریخ انتشار یکسان نیست؛ "
+                            "FRED ممکن است داده‌های تاریخی را بازبینی کند، بنابراین این سری‌ها "
+                            "فعلاً وارد آموزش/آزمون تاریخی یا تولید سیگنال نشده‌اند."
                         )
-                        column.metric(item["label"], shown, help=f"وضعیت: {status} | تاریخ مشاهده: {item['observation_date']}")
-                    dates = [
-                        f"{macro[k]['label']}: {macro[k]['observation_date'] or 'ناموجود'}"
-                        for k in macro_ids
-                    ]
-                    st.caption(" | ".join(dates))
-                    stale_items = [macro[k]["label"] for k in macro_ids if macro[k]["status"] == "stale"]
-                    missing_items = [macro[k]["label"] for k in macro_ids if macro[k]["status"] == "unavailable"]
-                    if stale_items:
-                        st.warning("داده کهنه: " + "، ".join(stale_items))
-                    if missing_items:
-                        st.warning("داده در دسترس نیست: " + "، ".join(missing_items))
-                    st.markdown(f"[منبع رسمی سری‌های FRED]({FRED_CSV_URL})")
-                    st.caption(
-                        "این مقادیر فقط زمینه کلان‌اند. تاریخ مشاهده با تاریخ انتشار یکسان نیست؛ "
-                        "FRED ممکن است داده‌های تاریخی را بازبینی کند، بنابراین این سری‌ها "
-                        "فعلاً وارد آموزش/آزمون تاریخی یا تولید سیگنال نشده‌اند."
-                    )
-                except Exception as exc:
-                    st.warning(f"سری‌های کلان FRED در دسترس نیستند: {exc}")
-
+                    except Exception as exc:
+                        st.warning(f"سری‌های کلان FRED در دسترس نیستند: {exc}")
+    
             with st.expander("تقویم رویدادهای مهم اقتصاد آمریکا", expanded=False):
-                try:
-                    bls_result = fetch_bls_calendar()
-                    upcoming_events = bls_result["events"]
-                    if bls_result["source_status"] == "partial":
-                        st.warning(
-                            "پوشش تقویم BLS ناقص است؛ ماه‌های منتشرنشده یا در دسترس‌نبوده "
-                            "نمایش داده نمی‌شوند."
-                        )
-                    if upcoming_events:
-                        st.markdown("**انتشارهای BLS در ۴۵ روز آینده**")
-                        for event in upcoming_events[:8]:
-                            event_time = pd.Timestamp(event["starts_at_utc"]).strftime(
-                                "%Y-%m-%d %H:%M UTC"
+                if st.toggle("بارگذاری تقویم اقتصادی", key="load_macro_calendar"):
+                    try:
+                        bls_result = fetch_bls_calendar()
+                        upcoming_events = bls_result["events"]
+                        if bls_result["source_status"] == "partial":
+                            st.warning(
+                                "پوشش تقویم BLS ناقص است؛ ماه‌های منتشرنشده یا در دسترس‌نبوده "
+                                "نمایش داده نمی‌شوند."
                             )
-                            st.write(f"{event['title']} — {event_time}")
-                    else:
-                        st.write("رویداد مهم BLS در ۴۵ روز آینده ثبت نشده است.")
-                    st.markdown(f"[تقویم رسمی BLS]({BLS_CALENDAR_URL})")
-                except Exception as exc:
-                    st.warning(f"تقویم BLS در دسترس نیست: {exc}")
-
-                try:
-                    fomc_events = fetch_fomc_calendar()
-                    if fomc_events:
-                        st.markdown("**پنجره جلسات FOMC**")
-                        for event in fomc_events[:4]:
-                            status = " (موقت)" if event["tentative"] == "true" else ""
-                            st.write(
-                                f"{event['start_date']} تا {event['end_date']}{status}"
-                            )
-                    else:
-                        st.write("جلسه آتی FOMC در صفحه رسمی پیدا نشد.")
-                    st.markdown(f"[تقویم رسمی FOMC]({FOMC_CALENDAR_URL})")
-                except Exception as exc:
-                    st.warning(f"تقویم FOMC در دسترس نیست: {exc}")
-
-                st.caption(
-                    "این تقویم‌ها فقط پنجره زمان رویداد را نشان می‌دهند؛ "
-                    "زمان دقیق تصمیم در روز جلسه حدس زده نمی‌شود. "
-                    "سری‌های جاری FRED فقط برای زمینه‌اند و به دلیل نبود vintage point-in-time "
-                    "وارد بک‌تست یا سیگنال نمی‌شوند."
-                )
-
+                        if upcoming_events:
+                            st.markdown("**انتشارهای BLS در ۴۵ روز آینده**")
+                            for event in upcoming_events[:8]:
+                                event_time = pd.Timestamp(event["starts_at_utc"]).strftime(
+                                    "%Y-%m-%d %H:%M UTC"
+                                )
+                                st.write(f"{event['title']} — {event_time}")
+                        else:
+                            st.write("رویداد مهم BLS در ۴۵ روز آینده ثبت نشده است.")
+                        st.markdown(f"[تقویم رسمی BLS]({BLS_CALENDAR_URL})")
+                    except Exception as exc:
+                        st.warning(f"تقویم BLS در دسترس نیست: {exc}")
+    
+                    try:
+                        fomc_events = fetch_fomc_calendar()
+                        if fomc_events:
+                            st.markdown("**پنجره جلسات FOMC**")
+                            for event in fomc_events[:4]:
+                                status = " (موقت)" if event["tentative"] == "true" else ""
+                                st.write(
+                                    f"{event['start_date']} تا {event['end_date']}{status}"
+                                )
+                        else:
+                            st.write("جلسه آتی FOMC در صفحه رسمی پیدا نشد.")
+                        st.markdown(f"[تقویم رسمی FOMC]({FOMC_CALENDAR_URL})")
+                    except Exception as exc:
+                        st.warning(f"تقویم FOMC در دسترس نیست: {exc}")
+    
+                    st.caption(
+                        "این تقویم‌ها فقط پنجره زمان رویداد را نشان می‌دهند؛ "
+                        "زمان دقیق تصمیم در روز جلسه حدس زده نمی‌شود. "
+                        "سری‌های جاری FRED فقط برای زمینه‌اند و به دلیل نبود vintage point-in-time "
+                        "وارد بک‌تست یا سیگنال نمی‌شوند."
+                    )
+    
             structure = detect_market_structure(raw, left_bars=3, right_bars=3)
             regime = classify_market_regime(data, structure)
             high_points = structure.dropna(subset=["swing_high"])
@@ -623,41 +625,42 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             )
 
             with st.expander("دفتر سفارش و معاملات اجراشده — Kraken Spot", expanded=False):
-                try:
-                    micro = fetch_microstructure_snapshot()
-                    book = micro["order_book"]
-                    trades = micro["trades"]
-                    m1, m2, m3 = st.columns(3)
-                    m1.metric("فاصله بهترین خرید/فروش", f"{book['spread_bps']:.2f} bps")
-                    m2.metric(
-                        "عدم‌تعادل عمق ۰٫۲۵٪",
-                        f"{book['bands']['0.25%']['imbalance'] * 100:.1f}٪",
-                    )
-                    m3.metric(
-                        "CVD آخرین معاملات",
-                        "داده کهنه" if micro["trades_stale"]
-                        else f"{trades['cvd_btc']:+.3f} BTC",
-                    )
+                if st.toggle("بارگذاری snapshot دفتر سفارش", key="load_orderbook_snapshot"):
+                    try:
+                        micro = fetch_microstructure_snapshot()
+                        book = micro["order_book"]
+                        trades = micro["trades"]
+                        m1, m2, m3 = st.columns(3)
+                        m1.metric("فاصله بهترین خرید/فروش", f"{book['spread_bps']:.2f} bps")
+                        m2.metric(
+                            "عدم‌تعادل عمق ۰٫۲۵٪",
+                            f"{book['bands']['0.25%']['imbalance'] * 100:.1f}٪",
+                        )
+                        m3.metric(
+                            "CVD آخرین معاملات",
+                            "داده کهنه" if micro["trades_stale"]
+                            else f"{trades['cvd_btc']:+.3f} BTC",
+                        )
+                        st.caption(
+                            f"عمق خرید/فروش در محدوده ۰٫۱۰٪: "
+                            f"${book['bands']['0.10%']['bid_depth_usd']:,.0f} / "
+                            f"${book['bands']['0.10%']['ask_depth_usd']:,.0f} | "
+                            f"تعداد معاملات نمونه: {trades['trade_count']:,} | "
+                            f"آخرین معامله: {trades['last_trade_at']}"
+                        )
+                        st.caption(
+                            f"زمان دریافت snapshot: {micro['fetched_at']} | "
+                            "CVD فقط بر اساس حداکثر ۱۰۰۰ معامله اخیر همین صرافی است."
+                        )
+                        if micro["trades_stale"]:
+                            st.warning("نمونه معاملات قدیمی است؛ CVD در تصمیم‌گیری قابل استفاده نیست.")
+                    except Exception as exc:
+                        st.warning(f"داده دفتر سفارش/معاملات Kraken در دسترس نیست: {exc}")
                     st.caption(
-                        f"عمق خرید/فروش در محدوده ۰٫۱۰٪: "
-                        f"${book['bands']['0.10%']['bid_depth_usd']:,.0f} / "
-                        f"${book['bands']['0.10%']['ask_depth_usd']:,.0f} | "
-                        f"تعداد معاملات نمونه: {trades['trade_count']:,} | "
-                        f"آخرین معامله: {trades['last_trade_at']}"
+                        "این داده‌ها snapshot محلی بازار Spot کراکن هستند؛ سفارش‌ها ممکن است لغو شوند، "
+                        "و از آن‌ها نمی‌توان هویت نهنگ یا جریان سرمایه نهادی را نتیجه گرفت."
                     )
-                    st.caption(
-                        f"زمان دریافت snapshot: {micro['fetched_at']} | "
-                        "CVD فقط بر اساس حداکثر ۱۰۰۰ معامله اخیر همین صرافی است."
-                    )
-                    if micro["trades_stale"]:
-                        st.warning("نمونه معاملات قدیمی است؛ CVD در تصمیم‌گیری قابل استفاده نیست.")
-                except Exception as exc:
-                    st.warning(f"داده دفتر سفارش/معاملات Kraken در دسترس نیست: {exc}")
-                st.caption(
-                    "این داده‌ها snapshot محلی بازار Spot کراکن هستند؛ سفارش‌ها ممکن است لغو شوند، "
-                    "و از آن‌ها نمی‌توان هویت نهنگ یا جریان سرمایه نهادی را نتیجه گرفت."
-                )
-
+    
             candles = detect_candlestick_patterns(raw.tail(300))
             candle_events = candles[candles["candle_patterns"] != ""]
             recent_candle = (
