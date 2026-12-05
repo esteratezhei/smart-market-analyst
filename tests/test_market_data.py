@@ -327,5 +327,46 @@ class ArchiveLiveReconciliationTests(unittest.TestCase):
             reconcile_archive_with_live(frame, frame.iloc[:2])
 
 
+class BacktestCoreTests(unittest.TestCase):
+    def _candles(self):
+        idx = pd.date_range("2026-01-01", periods=4, freq="D", tz="UTC")
+        return pd.DataFrame({
+            "open": [100., 110., 120., 130.],
+            "high": [105., 115., 125., 135.],
+            "low": [95., 105., 115., 125.],
+            "close": [100., 110., 120., 130.],
+            "volume": [1., 1., 1., 1.],
+        }, index=idx)
+
+    def test_signal_is_executed_no_earlier_than_next_open(self):
+        from backtest import run_long_flat_backtest
+        candles = self._candles()
+        signal = pd.Series([1., 1., 1., 1.], index=candles.index)
+        ledger, _ = run_long_flat_backtest(
+            candles, signal, fee_bps=0, slippage_bps=0
+        )
+        self.assertEqual(list(ledger["position"]), [0., 1., 1., 1.])
+        self.assertEqual(float(ledger.iloc[0]["net_return"]), 0.0)
+
+    def test_transaction_costs_reduce_equity(self):
+        from backtest import run_long_flat_backtest
+        candles = self._candles()
+        signal = pd.Series([1., 1., 1., 1.], index=candles.index)
+        _, free_metrics = run_long_flat_backtest(
+            candles, signal, fee_bps=0, slippage_bps=0
+        )
+        _, paid_metrics = run_long_flat_backtest(
+            candles, signal, fee_bps=10, slippage_bps=5
+        )
+        self.assertLess(paid_metrics["total_return"], free_metrics["total_return"])
+
+    def test_rejects_non_binary_or_misaligned_exposure(self):
+        from backtest import run_long_flat_backtest
+        candles = self._candles()
+        invalid = pd.Series([0., 0.5, 1., 1.], index=candles.index)
+        with self.assertRaisesRegex(ValueError, "0 and 1"):
+            run_long_flat_backtest(candles, invalid)
+
+
 if __name__ == "__main__":
     unittest.main()
