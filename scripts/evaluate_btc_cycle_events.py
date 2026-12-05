@@ -118,6 +118,30 @@ def evaluate_daily_btc() -> dict[str, object]:
         )
         chronological_slices[name] = slice_result["by_turn_type"]
 
+    # Multi-scale sensitivity tests whether wider confirmed swings reduce
+    # noisy turns without imposing a fixed cooldown. All variants remain
+    # diagnostic-only and use the same frozen reference labels.
+    structure_sensitivity = {}
+    for swing_bars in (7, 14, 21):
+        scale_structure = detect_market_structure(
+            candles, left_bars=swing_bars, right_bars=swing_bars
+        )
+        scale_turns = detect_structural_turns(scale_structure).reset_index()
+        if "reversal_confirmed_at" not in scale_turns.columns:
+            scale_turns["reversal_confirmed_at"] = pd.Series(
+                dtype="datetime64[ns, UTC]"
+            )
+        scale_turns = scale_turns[
+            pd.to_datetime(scale_turns["pivot_time"], utc=True) <= evaluation_cutoff
+        ].copy()
+        scale_result = evaluate_turn_predictions(
+            scale_turns, labels, maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS
+        )
+        structure_sensitivity[str(swing_bars)] = {
+            "predictions": len(scale_turns),
+            "by_turn_type": scale_result["by_turn_type"],
+        }
+
     # Diagnostic-only cooldown experiments test whether repeat CHOCH events
     # inflate false positives. No cooldown is selected for live use here.
     cooldown_sensitivity = {}
@@ -171,6 +195,7 @@ def evaluate_daily_btc() -> dict[str, object]:
         "evaluation": result,
         "chronological_slices": chronological_slices,
         "definition_sensitivity": definition_sensitivity,
+        "structure_sensitivity": structure_sensitivity,
         "cooldown_sensitivity": cooldown_sensitivity,
         "release_status": "diagnostic_only_not_a_trading_signal",
     }
