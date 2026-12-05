@@ -8,6 +8,7 @@ import streamlit as st
 from cycle_events import detect_structural_turns, summarize_turn_intervals
 from chart_patterns import detect_double_patterns
 from triangle_patterns import detect_triangle_patterns
+from head_shoulders import detect_head_shoulders
 from liquidity_proxies import detect_liquidity_proxies
 from candlestick_patterns import detect_candlestick_patterns
 from macro_series import FRED_CSV_URL, parse_fred_macro_csv
@@ -393,6 +394,36 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.caption(
                 "مرزها از سه سوئینگ تأییدشده در هر سمت ساخته می‌شوند؛ "
                 "شکست فقط با بسته‌شدن قیمت بیرون مرز گزارش می‌شود و سیگنال مستقل نیست."
+            )
+
+            hs_patterns = detect_head_shoulders(raw.tail(600))
+            recent_hs_events = hs_patterns[hs_patterns["pattern_event"] != ""]
+            latest_hs = hs_patterns.iloc[-1]
+            st.subheader("الگوی سر و شانه و معکوس")
+            if (
+                not recent_hs_events.empty
+                and hs_patterns.index.get_loc(recent_hs_events.index[-1]) >= len(hs_patterns) - 30
+            ):
+                hs_row = recent_hs_events.iloc[-1]
+                st.write(
+                    f"{hs_row['pattern_event'].replace('_', ' ')} | "
+                    f"زمان شکست: {recent_hs_events.index[-1]}"
+                )
+                st.caption(
+                    f"خط گردن: ${hs_row['neckline']:,.2f} | "
+                    f"هدف اندازه‌گیری‌شده: ${hs_row['measured_target']:,.2f}"
+                )
+            elif latest_hs["pattern_state"]:
+                st.write(latest_hs["pattern_state"])
+                st.caption(
+                    f"خط گردن فعلی: ${latest_hs['neckline']:,.2f} | "
+                    f"ابطال هندسی: ${latest_hs['invalidation_level']:,.2f}"
+                )
+            else:
+                st.write("الگوی سر و شانه تأییدشده‌ای در داده‌های اخیر وجود ندارد.")
+            st.caption(
+                "ساختار پنج‌سوئینگی و شکست خط گردن پس از تأیید شانه راست؛ "
+                "تشخیص توصیفی است و سیگنال خریدوفروش محسوب نمی‌شود."
             )
 
             liquidity = detect_liquidity_proxies(raw.tail(500))
