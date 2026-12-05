@@ -66,12 +66,16 @@ timeframe = TIMEFRAMES[timeframe_label]
 
 with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین از Kraken..."):
     try:
-        raw, diagnostics = (
-            fetch_weekly()
-            if timeframe_label == "هفتگی"
-            else fetch_combined(timeframe["source_interval"])
-        )
-        errors, warnings = validate_ohlcv(raw, timeframe["minutes"])
+        raw_4h, diagnostics_4h = fetch_combined(240)
+        raw_daily, diagnostics_daily = fetch_combined(1440)
+        raw_weekly = aggregate_complete_utc_weeks(raw_daily)
+        timeframe_data = {
+            "4 ساعته": (raw_4h, diagnostics_4h, 240),
+            "روزانه": (raw_daily, diagnostics_daily, 1440),
+            "هفتگی": (raw_weekly, diagnostics_daily, 10080),
+        }
+        raw, diagnostics, selected_minutes = timeframe_data[timeframe_label]
+        errors, warnings = validate_ohlcv(raw, selected_minutes)
 
         st.subheader("سلامت و کیفیت داده")
         st.caption(
@@ -144,6 +148,33 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.caption(
                 "سوئینگ‌ها فقط پس از بسته‌شدن سه کندل سمت راست تأیید می‌شوند. "
                 "این بخش ساختار بازار را توصیف می‌کند و به‌تنهایی سیگنال خرید یا فروش نیست."
+            )
+
+            multi_regimes = {"4 ساعته": regime["regime"], "روزانه": "در حال ارزیابی", "هفتگی": "در حال ارزیابی"}
+            for other_label, other_minutes in (("4 ساعته", 240), ("روزانه", 1440), ("هفتگی", 10080)):
+                if other_label == timeframe_label:
+                    continue
+                other_frame = timeframe_data[other_label][0]
+                other_errors, _ = validate_ohlcv(other_frame, other_minutes)
+                if other_errors:
+                    multi_regimes[other_label] = "داده نامعتبر"
+                    continue
+                other_indicators = calculate_indicators(other_frame)
+                other_structure = detect_market_structure(
+                    other_frame, left_bars=3, right_bars=3
+                )
+                multi_regimes[other_label] = classify_market_regime(
+                    other_indicators, other_structure
+                )["regime"]
+
+            st.subheader("هم‌سویی چندتایم‌فریم")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("۴ ساعته", multi_regimes["4 ساعته"])
+            m2.metric("روزانه", multi_regimes["روزانه"])
+            m3.metric("هفتگی", multi_regimes["هفتگی"])
+            st.caption(
+                "این سه ارزیابی مستقل‌اند؛ اختلاف آن‌ها پنهان نمی‌شود و هیچ رأی‌گیری "
+                "ساده‌ای برای ساخت سیگنال انجام نمی‌شود."
             )
 
             st.subheader("قیمت و میانگین‌های متحرک")
