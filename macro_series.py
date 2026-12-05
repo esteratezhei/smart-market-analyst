@@ -83,12 +83,21 @@ def parse_fred_macro_csv(
         valid_cpi = cpi.dropna()
         inflation = None
         inflation_date = None
-        if len(valid_cpi) >= 13:
-            latest = float(valid_cpi.iloc[-1])
-            year_ago = float(valid_cpi.iloc[-13])
-            if year_ago > 0:
-                inflation = (latest / year_ago - 1) * 100
-                inflation_date = dates.loc[valid_cpi.index[-1]].isoformat()
+        if len(valid_cpi) >= 2:
+            latest_idx = int(valid_cpi.index[-1])
+            latest_date = dates.iloc[latest_idx]
+            year_ago_date = latest_date - pd.DateOffset(months=12)
+            year_ago_indices = [
+                int(idx) for idx in valid_cpi.index
+                if dates.iloc[int(idx)].year == year_ago_date.year
+                and dates.iloc[int(idx)].month == year_ago_date.month
+            ]
+            if year_ago_indices:
+                latest = float(valid_cpi.iloc[-1])
+                year_ago = float(values.iloc[year_ago_indices[-1]])
+                if year_ago > 0:
+                    inflation = (latest / year_ago - 1) * 100
+                    inflation_date = latest_date.isoformat()
         result["CPI_YOY"] = {
             "label": "تورم CPI دوازده‌ماهه محاسبه‌شده",
             "unit": "%",
