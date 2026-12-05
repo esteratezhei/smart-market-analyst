@@ -321,6 +321,22 @@ class ArchiveLiveReconciliationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "overlap mismatch"):
             reconcile_archive_with_live(frame, live)
 
+    def test_volume_and_trade_count_differences_are_reported_but_live_wins(self):
+        from historical_data import reconcile_archive_with_live
+        idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
+        archive = pd.DataFrame({
+            "open": [100.]*5, "high": [105.]*5, "low": [95.]*5,
+            "close": [101.]*5, "volume": [10.]*5, "trades": [20.]*5,
+        }, index=idx)
+        live = archive.iloc[2:].copy()
+        live.iloc[0, live.columns.get_loc("volume")] = 12.
+        live.iloc[0, live.columns.get_loc("trades")] = 25.
+        merged, info = reconcile_archive_with_live(archive, live)
+        self.assertEqual(float(merged.loc[idx[2], "volume"]), 12.)
+        self.assertEqual(int(merged.loc[idx[2], "trades"]), 25)
+        self.assertEqual(info["volume_mismatch_rows"], 1)
+        self.assertEqual(info["trade_count_mismatch_rows"], 1)
+
     def test_requires_minimum_overlap(self):
         from historical_data import reconcile_archive_with_live
         idx = pd.date_range("2026-01-01", periods=5, freq="4h", tz="UTC")
