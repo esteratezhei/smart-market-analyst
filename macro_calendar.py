@@ -128,16 +128,16 @@ def parse_bls_schedule_html(
     end = now + timedelta(days=days_ahead)
 
     plain = re.sub(r"<[^>]+>", " ", html_text)
-    plain = re.sub(r"\\s+", " ", html_unescape(plain))
+    plain = re.sub(r"\s+", " ", html_unescape(plain))
     weekdays = r"(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)"
     months = (
         "January|February|March|April|May|June|July|August|September|October|November|December"
     )
     row_pattern = re.compile(
-        rf"\\b{weekdays},?\\s+({months})\\s+(\\d{{1,2}}),?\\s+(\\d{{4}})"
-        rf"\\s+(\\d{{1,2}}:\\d{{2}})\\s*(AM|PM)\\s+(.*?)"
-        rf"(?=\\s+{weekdays},?\\s+(?:{months})\\s+\\d{{1,2}},?\\s+\\d{{4}}"
-        rf"\\s+\\d{{1,2}}:\\d{{2}}\\s*(?:AM|PM)|\\s+NOTE:|\\s+Last Modified Date:|$)",
+        rf"\b{weekdays},?\s+({months})\s+(\d{{1,2}}),?\s+(\d{{4}})"
+        rf"\s+(\d{{1,2}}:\d{{2}})\s*(AM|PM)\s+(.*?)"
+        rf"(?=\s+{weekdays},?\s+(?:{months})\s+\d{{1,2}},?\s+\d{{4}}"
+        rf"\s+\d{{1,2}}:\d{{2}}\s*(?:AM|PM)|\s+NOTE:|\s+Last Modified Date:|$)",
         re.IGNORECASE,
     )
 
