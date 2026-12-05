@@ -5,6 +5,7 @@ import requests
 import streamlit as st
 
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
+from market_structure import detect_market_structure
 from market_data import (
     aggregate_complete_utc_weeks,
     calculate_indicators,
@@ -110,6 +111,40 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 f"تعداد کندل کامل: {len(data):,} | "
                 f"آخرین زمان کندل: {data.index[-1].strftime('%Y-%m-%d %H:%M UTC')}"
             )
+
+            structure = detect_market_structure(raw, left_bars=3, right_bars=3)
+            trend_code = int(structure["trend_state"].iloc[-1])
+            trend_text = {1: "ساختار صعودی", -1: "ساختار نزولی", 0: "هنوز تأیید نشده"}[trend_code]
+            high_points = structure.dropna(subset=["swing_high"])
+            low_points = structure.dropna(subset=["swing_low"])
+            events = structure[structure["structure_event"] != ""]
+            latest_event = events.iloc[-1] if not events.empty else None
+
+            st.subheader("ساختار بازارِ تأییدشده")
+            s1, s2, s3, s4 = st.columns(4)
+            s1.metric("وضعیت ساختار", trend_text)
+            s2.metric(
+                "آخرین شکست ساختار",
+                "ثبت نشده" if latest_event is None else latest_event["structure_event"],
+            )
+            s3.metric(
+                "آخرین سقف سوئینگ",
+                "ناموجود" if high_points.empty else f"${high_points.iloc[-1]['swing_high']:,.2f}",
+            )
+            s4.metric(
+                "آخرین کف سوئینگ",
+                "ناموجود" if low_points.empty else f"${low_points.iloc[-1]['swing_low']:,.2f}",
+            )
+            if latest_event is not None:
+                st.caption(
+                    f"آخرین رویداد {latest_event['structure_event']} در "
+                    f"{events.index[-1].strftime('%Y-%m-%d %H:%M UTC')} تأیید شده است."
+                )
+            st.caption(
+                "سوئینگ‌ها فقط پس از بسته‌شدن سه کندل سمت راست تأیید می‌شوند. "
+                "این بخش ساختار بازار را توصیف می‌کند و به‌تنهایی سیگنال خرید یا فروش نیست."
+            )
+
             st.subheader("قیمت و میانگین‌های متحرک")
             chart = data[["close", "EMA20", "EMA50", "EMA100", "EMA200", "SMA200"]].rename(
                 columns={
