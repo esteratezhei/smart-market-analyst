@@ -5,8 +5,14 @@ import argparse
 import json
 from pathlib import Path
 from zipfile import ZipFile
+import sys
 
 import pandas as pd
+
+# Make the repository root importable when this file is executed by path.
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from historical_data import load_kraken_ohlcvt_csv
 
