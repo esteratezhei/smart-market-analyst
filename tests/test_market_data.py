@@ -541,5 +541,25 @@ class StructuralTurnEventTests(unittest.TestCase):
         self.assertTrue(turns.empty)
 
 
+class StructureBaselineTests(unittest.TestCase):
+    def test_structure_events_create_causal_long_flat_exposure(self):
+        from backtest import structure_long_flat_baseline
+        idx = pd.date_range("2026-01-01", periods=6, freq="D", tz="UTC")
+        structure = pd.DataFrame({
+            "structure_event": ["", "BOS_UP", "", "CHOCH_DOWN", "", "CHOCH_UP"],
+        }, index=idx)
+        exposure = structure_long_flat_baseline(structure)
+        self.assertEqual(list(exposure), [0., 1., 1., 0., 0., 1.])
+
+    def test_structure_baseline_rejects_duplicate_timestamps(self):
+        from backtest import structure_long_flat_baseline
+        idx = pd.DatetimeIndex([
+            "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"
+        ])
+        structure = pd.DataFrame({"structure_event": ["", "BOS_UP"]}, index=idx)
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            structure_long_flat_baseline(structure)
+
+
 if __name__ == "__main__":
     unittest.main()
