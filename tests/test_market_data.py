@@ -446,5 +446,49 @@ class MarketStructureTests(unittest.TestCase):
             detect_market_structure(candles, left_bars=0, right_bars=1)
 
 
+class MarketRegimeTests(unittest.TestCase):
+    def _inputs(self, structure_state, ema50_values, ema200_values):
+        idx = pd.date_range("2026-01-01", periods=25, freq="D", tz="UTC")
+        indicators = pd.DataFrame({
+            "close": [110.] * 25,
+            "EMA50": ema50_values,
+            "EMA200": ema200_values,
+        }, index=idx)
+        structure = pd.DataFrame(
+            {"trend_state": [structure_state] * 25}, index=idx
+        )
+        return indicators, structure
+
+    def test_requires_all_three_bullish_evidence_sources(self):
+        from market_regime import classify_market_regime
+        indicators, structure = self._inputs(
+            1, [100. + i for i in range(25)], [110.] * 25
+        )
+        result = classify_market_regime(indicators, structure)
+        self.assertEqual(result["regime"], "گذار یا شواهد مختلط")
+        indicators["EMA200"] = 105.
+        result = classify_market_regime(indicators, structure)
+        self.assertEqual(result["regime"], "روند صعودی هم‌راستا")
+        self.assertEqual(result["direction"], 1)
+
+    def test_conflicting_structure_and_ema_remains_mixed(self):
+        from market_regime import classify_market_regime
+        indicators, structure = self._inputs(
+            -1, [150. - i for i in range(25)], [120.] * 25
+        )
+        result = classify_market_regime(indicators, structure)
+        self.assertEqual(result["regime"], "گذار یا شواهد مختلط")
+        self.assertEqual(result["direction"], 0)
+
+    def test_rejects_misaligned_timeframes(self):
+        from market_regime import classify_market_regime
+        indicators, structure = self._inputs(
+            1, [100. + i for i in range(25)], [90.] * 25
+        )
+        structure.index = structure.index + pd.Timedelta(days=1)
+        with self.assertRaisesRegex(ValueError, "indexes must match"):
+            classify_market_regime(indicators, structure)
+
+
 if __name__ == "__main__":
     unittest.main()
