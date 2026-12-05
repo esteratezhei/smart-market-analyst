@@ -71,6 +71,7 @@ def detect_head_shoulders(
     for i, timestamp in enumerate(x.index):
         current_atr = float(atr[i]) if np.isfinite(atr[i]) else np.nan
         event = ""
+        new_pivot_added = False
         if candidate is not None:
             age = i - candidate["confirmed_i"]
             if age > max_wait_bars:
@@ -138,11 +139,15 @@ def detect_head_shoulders(
                     "confirmed_i": i, "confirmed_at": timestamp,
                     "time": pd.Timestamp(pivot_time),
                 })
+                new_pivot_added = True
         pivots.sort(key=lambda p: p["i"])
         # Keep a bounded recent pivot history.
         pivots = pivots[-12:]
 
-        if candidate is None and len(pivots) >= 5 and np.isfinite(current_atr) and current_atr > 0:
+        if (
+            candidate is None and new_pivot_added and not event
+            and len(pivots) >= 5 and np.isfinite(current_atr) and current_atr > 0
+        ):
             seq = pivots[-5:]
             kinds = "".join(p["kind"] for p in seq)
             span = seq[-1]["i"] - seq[0]["i"]
