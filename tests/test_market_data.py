@@ -373,5 +373,37 @@ class BacktestCoreTests(unittest.TestCase):
             run_long_flat_backtest(candles, invalid)
 
 
+class MarketStructureTests(unittest.TestCase):
+    def test_swing_is_reported_only_after_confirmation_and_breaks_are_causal(self):
+        from market_structure import detect_market_structure
+        idx = pd.date_range("2026-01-01", periods=8, freq="4h", tz="UTC")
+        candles = pd.DataFrame({
+            "open":   [4.2, 6.5, 8.5, 6.5, 5.5, 7.5, 9.0, 10.0],
+            "high":   [5., 8., 10., 7., 6., 9., 12., 11.],
+            "low":    [4., 6., 7., 5., 4., 6., 8., 2.],
+            "close":  [4.5, 7., 9., 6., 5., 8., 11., 3.],
+            "volume": [1.] * 8,
+        }, index=idx)
+        structure = detect_market_structure(
+            candles, left_bars=2, right_bars=2
+        )
+        self.assertTrue(pd.isna(structure.loc[idx[2], "swing_high"]))
+        self.assertEqual(float(structure.loc[idx[4], "swing_high"]), 10.0)
+        self.assertEqual(structure.loc[idx[4], "swing_high_pivot_time"], idx[2])
+        self.assertEqual(structure.loc[idx[6], "structure_event"], "BOS_UP")
+        self.assertEqual(structure.loc[idx[7], "structure_event"], "CHOCH_DOWN")
+        self.assertEqual(int(structure.loc[idx[7], "trend_state"]), -1)
+
+    def test_rejects_non_causal_zero_confirmation_window(self):
+        from market_structure import detect_market_structure
+        idx = pd.date_range("2026-01-01", periods=3, freq="D", tz="UTC")
+        candles = pd.DataFrame({
+            "open": [10., 11., 12.], "high": [11., 12., 13.],
+            "low": [9., 10., 11.], "close": [10., 11., 12.],
+        }, index=idx)
+        with self.assertRaisesRegex(ValueError, "at least one"):
+            detect_market_structure(candles, left_bars=0, right_bars=1)
+
+
 if __name__ == "__main__":
     unittest.main()
