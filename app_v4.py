@@ -20,6 +20,7 @@ from market_microstructure import (
 )
 from historical_data import load_kraken_history_csv, reconcile_archive_with_live
 from market_regime import classify_market_regime
+from support_resistance import calculate_support_resistance
 from market_structure import detect_market_structure
 from price_action import detect_price_action
 from market_data import (
@@ -262,7 +263,8 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 st.caption(
                     "این تقویم‌ها فقط پنجره زمان رویداد را نشان می‌دهند؛ "
                     "زمان دقیق تصمیم در روز جلسه حدس زده نمی‌شود. "
-                    "سری‌های عددی کلان و تقویم BEA هنوز متصل نیستند."
+                    "سری‌های جاری FRED فقط برای زمینه‌اند و به دلیل نبود vintage point-in-time "
+                    "وارد بک‌تست یا سیگنال نمی‌شوند."
                 )
 
             structure = detect_market_structure(raw, left_bars=3, right_bars=3)
@@ -293,6 +295,38 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                     f"{events.index[-1].strftime('%Y-%m-%d %H:%M UTC')} تأیید شده است."
                 )
             st.caption("دلایل طبقه‌بندی: " + "؛ ".join(regime["reasons"]))
+
+            sr = calculate_support_resistance(
+                raw.tail(600), structure.tail(600),
+                atr_period=14, tolerance_atr=0.5,
+                max_age_bars=500, minimum_touches=2,
+            )
+            latest_sr = sr.iloc[-1]
+            st.subheader("حمایت و مقاومت از خوشه سوئینگ‌های تأییدشده")
+            r1, r2 = st.columns(2)
+            r1.metric(
+                "نزدیک‌ترین حمایت",
+                "ناموجود" if pd.isna(latest_sr["support"]) else f"${latest_sr['support']:,.2f}",
+                help=(
+                    "تعداد برخوردهای سوئینگ: "
+                    + ("ناموجود" if pd.isna(latest_sr["support_touches"])
+                       else str(int(latest_sr["support_touches"])))
+                ),
+            )
+            r2.metric(
+                "نزدیک‌ترین مقاومت",
+                "ناموجود" if pd.isna(latest_sr["resistance"]) else f"${latest_sr['resistance']:,.2f}",
+                help=(
+                    "تعداد برخوردهای سوئینگ: "
+                    + ("ناموجود" if pd.isna(latest_sr["resistance_touches"])
+                       else str(int(latest_sr["resistance_touches"])))
+                ),
+            )
+            st.caption(
+                "سطوح از خوشه حداقل دو سوئینگ تأییدشده ساخته می‌شوند؛ "
+                "فقط نقاطی که پیش از کندل جاری قابل‌شناسایی بوده‌اند لحاظ شده‌اند. "
+                "این سطوح ناحیه احتمالی‌اند، نه قیمت قطعی برگشت."
+            )
 
             price_action = detect_price_action(raw.tail(81), window=80)
             latest_action = price_action.iloc[-1]
