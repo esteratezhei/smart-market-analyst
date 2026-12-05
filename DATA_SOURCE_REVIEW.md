@@ -116,6 +116,23 @@ Kraken فعلاً «نامزد منبع اصلی» است، نه منبع نها
 - تقویم BEA: https://www.bea.gov/news/schedule
 
 
+## اتصال snapshot دفتر سفارش و معاملات اجراشده Kraken (2026-12-05)
+
+مستندات و نمونه‌های رسمی Kraken تأیید می‌کنند که REST public market-data endpoints بدون حساب کاربری قابل دسترسی‌اند و شامل Depth و Trades هستند.
+
+- Depth: `/0/public/Depth?pair=XBTUSD&count=100` برای snapshot سطوح bid/ask.
+- Trades: `/0/public/Trades?pair=XBTUSD` برای معاملات اخیر؛ هر رکورد شامل قیمت، مقدار، timestamp و سمت معامله (`b`/`s)) است.
+- اپ از این داده‌ها spread، عمق دلاری در باندهای ۰٫۱۰/۰٫۲۵/۰٫۵۰ درصد، imbalance، buy/sell volume و CVD آخرین حداکثر ۱۰۰۰ معامله را محاسبه می‌کند.
+- snapshot هر ۶۰ ثانیه cache می‌شود؛ timestamp آخرین معامله و stale check ثبت می‌شود. در صورت داده کهنه، CVD از نمایش قابل استفاده حذف می‌شود.
+- این اطلاعات فقط مربوط به Kraken Spot است؛ دفتر سفارش ممکن است تغییر/لغو شود و snapshot برای backtest تاریخی کافی نیست. CVD محدود به sample دریافتی است.
+- این اتصال هیچ آدرس کیف پول یا هویت معامله‌گر را آشکار نمی‌کند؛ بنابراین نباید آن را «ردیابی نهنگ» یا جریان سرمایه نهادی نامید.
+
+منابع رسمی:
+- https://support.kraken.com/in/articles/360000919986-public-endpoint-examples-you-can-try-them-directly-in-a-web-browser-
+- https://docs.kraken.com/api/docs/rest-api/get-order-book
+- https://docs.kraken.com/api/docs/rest-api/get-recent-trades
+- https://support.kraken.com/gb/articles/206548367-what-are-the-api-rate-limits-
+
 ## جزئیات تأییدشده آرشیو رسمی Kraken (بررسی 2026-12-05)
 
 صفحه پشتیبانی رسمی Kraken جزئیات اجرایی بیشتری ارائه می‌کند:
