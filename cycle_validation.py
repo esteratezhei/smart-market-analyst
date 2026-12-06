@@ -308,14 +308,23 @@ def evaluate_turn_predictions(
     ):
         for column in columns:
             frame[column] = pd.to_datetime(frame[column], utc=True, errors="raise")
+            if frame[column].isna().any():
+                raise ValueError(f"Event timestamp {column} cannot be missing.")
         frame["pivot_price"] = pd.to_numeric(frame["pivot_price"], errors="raise")
         if not frame["pivot_price"].map(math.isfinite).all() or (frame["pivot_price"] <= 0).any():
             raise ValueError("Event pivot prices must be finite and positive.")
 
+    # A causal event cannot be observable before its own pivot has occurred.
+    if (pred["reversal_confirmed_at"] < pred["pivot_time"]).any():
+        raise ValueError("Prediction confirmation cannot precede its pivot.")
     if "label_confirmed_at" in truth.columns:
         truth["label_confirmed_at"] = pd.to_datetime(
             truth["label_confirmed_at"], utc=True, errors="raise"
         )
+        if truth["label_confirmed_at"].isna().any():
+            raise ValueError("Reference label confirmation time cannot be missing.")
+        if (truth["label_confirmed_at"] < truth["pivot_time"]).any():
+            raise ValueError("Reference label confirmation cannot precede its pivot.")
 
     matched_rows = []
     summary = {}
