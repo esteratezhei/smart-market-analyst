@@ -157,3 +157,8 @@ A fixed causal CHOCH-only long/flat candidate is evaluated separately from descr
 
 ## آخرین CI قابل تأیید
 GitHub Actions run `47635034564` (run 305) در 2026-12-06 با نتیجه `success` تکمیل شد؛ تمام مراحل تعریف‌شده در job موفق شدند. این نتیجه به معنی استقرار یا فعال‌شدن پایش ابری/دفتر پیش‌بینی/تلگرام نیست.
+
+
+## ممیزی شواهد قابلیت‌ها
+
+برای تفکیک قابلیت‌های پیاده‌سازی‌شده، آزموده‌شده، محدود و باقی‌مانده، به [CAPABILITY_AUDIT.md](CAPABILITY_AUDIT.md) مراجعه کنید.
