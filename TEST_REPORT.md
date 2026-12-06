@@ -52,3 +52,12 @@
 - GitHub Actions run: `47635034564` (run 305)، trigger: push روی commit README `afa7bd829c194112d81970410ab06682c390e79c`.
 - آخرین مشاهده: job در حال اجرا؛ compile و unit tests موفق؛ Streamlit AppTest در حال اجرا؛ مراحل بعدی pending.
 - تا پایان run نتیجه نهایی اعلام نمی‌شود.
+
+
+## تأیید نهایی اجرای GitHub Actions در 2026-12-06
+- Run ID: `47635034564`، run number: 305، workflow: `V4 Kraken data health and tests`.
+- نتیجه run: `completed / success`.
+- نتیجه job `data-core-check`: `completed / success`.
+- همه مراحل شماره 5 تا 21 موفق: compile، market data unit tests، Streamlit live-data smoke test، تأیید آرشیو Kraken، تطبیق کندل‌های زنده و تاریخی، baseline، CHOCH، cycle turns، price action، double patterns، liquidity، candlestick، triangle، head-and-shoulders، macro calendars، FRED smoke check و Kraken orderbook/trades.
+- محدودیت: run روی push README اجرا شد؛ این نتیجه آزمون‌های workflow در آن commit است. پایش مستقل ۱۵ دقیقه‌ای، DB/forecast ledger، Telegram end-to-end و استقرار cloud در workflow فعلی آزموده نشده‌اند.
+- مستندات تاریخچه و الزامات احیاشده در `CHAT_HISTORY_RECONSTRUCTION.md` ثبت شده‌اند.
