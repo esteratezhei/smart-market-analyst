@@ -1,11 +1,16 @@
 from pathlib import Path
+import hashlib
 import time
+import uuid
 
 import pandas as pd
 import requests
 import streamlit as st
 
 from cycle_events import detect_structural_turns, summarize_turn_intervals
+from analysis_journal import (
+    append_analysis_record, empty_journal, load_journal_csv, serialize_journal_csv,
+)
 from decision_engine import build_decision_snapshot
 from chart_patterns import detect_double_patterns
 from triangle_patterns import detect_triangle_patterns
@@ -802,6 +807,92 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
             st.bar_chart(data[["volume"]].rename(columns={"volume": "حجم"}))
             st.subheader("شاخص‌های محاسبه‌شده")
             st.dataframe(data.tail(12).sort_index(ascending=False), width="stretch")
+
+            with st.expander("دفتر ثبت تحلیل و خروجی پشتیبان", expanded=False):
+                st.caption(
+                    "این دفتر، snapshot تحلیل و وضعیت WAIT را ثبت می‌کند؛ "
+                    "تا پیش از تأیید مدل، پیش‌بینی جهت‌دار یا هدف قیمت/زمان تولید نمی‌شود."
+                )
+                uploaded_journal = st.file_uploader(
+                    "بارگذاری فایل CSV قبلی برای ادامه دفتر",
+                    type=["csv"],
+                    key="analysis_journal_upload",
+                )
+                if "analysis_journal" not in st.session_state:
+                    st.session_state.analysis_journal = empty_journal()
+                if uploaded_journal is not None:
+                    uploaded_bytes = uploaded_journal.getvalue()
+                    uploaded_hash = hashlib.sha256(uploaded_bytes).hexdigest()
+                    if uploaded_hash != st.session_state.get("analysis_journal_upload_hash"):
+                        try:
+                            st.session_state.analysis_journal = load_journal_csv(uploaded_bytes)
+                            st.session_state.analysis_journal_upload_hash = uploaded_hash
+                            st.success("دفتر قبلی با موفقیت بارگذاری شد.")
+                        except ValueError as journal_error:
+                            st.error(str(journal_error))
+
+                if st.button("ثبت snapshot تحلیل فعلی", key="save_analysis_snapshot"):
+                    latest_turn = turns.iloc[-1] if not turns.empty else None
+                    record = {
+                        "schema_version": "1",
+                        "record_id": uuid.uuid4().hex,
+                        "recorded_at_utc": pd.Timestamp.now(tz="UTC").isoformat(),
+                        "symbol": "XBT/USD",
+                        "timeframe": timeframe_label,
+                        "source": "Kraken Spot + committed historical archive",
+                        "last_candle_at_utc": data.index[-1].isoformat(),
+                        "reference_price": float(latest["close"]),
+                        "selected_regime": regime["regime"],
+                        "regime_4h": multi_regimes["4 ساعته"],
+                        "regime_1d": multi_regimes["روزانه"],
+                        "regime_1w": multi_regimes["هفتگی"],
+                        "rsi14": latest["RSI14"],
+                        "ema20": latest["EMA20"],
+                        "ema50": latest["EMA50"],
+                        "ema100": latest["EMA100"],
+                        "ema200": latest["EMA200"],
+                        "sma200": latest["SMA200"],
+                        "relative_volume": latest["Relative_Volume"],
+                        "structure_event": structure.iloc[-1]["structure_event"],
+                        "last_turn_type": "" if latest_turn is None else latest_turn["turn_type"],
+                        "last_turn_pivot_time_utc": "" if latest_turn is None else pd.Timestamp(latest_turn["pivot_time"]).isoformat(),
+                        "last_turn_pivot_price": "" if latest_turn is None else latest_turn["pivot_price"],
+                        "overall_action": decision["overall_action"],
+                        "tactical_action": decision["tactical"]["action"],
+                        "cycle_action": decision["cycle"]["action"],
+                        "tactical_blockers": " | ".join(decision["tactical"]["blockers"]),
+                        "cycle_blockers": " | ".join(decision["cycle"]["blockers"]),
+                        "forecast_status": decision["release_status"],
+                        "forecast_direction": "",
+                        "target_low": "",
+                        "target_high": "",
+                        "target_time_start_utc": "",
+                        "target_time_end_utc": "",
+                        "invalidation_price": "",
+                        "model_version": "V4-research",
+                    }
+                    try:
+                        st.session_state.analysis_journal = append_analysis_record(
+                            st.session_state.analysis_journal, record
+                        )
+                        st.success("snapshot این تحلیل به دفتر نشست اضافه شد.")
+                    except ValueError as journal_error:
+                        st.error(f"ثبت snapshot ناموفق بود: {journal_error}")
+
+                journal = st.session_state.analysis_journal
+                st.metric("تعداد رکوردهای دفتر در این نشست", len(journal))
+                st.download_button(
+                    "دانلود دفتر تحلیل CSV",
+                    data=serialize_journal_csv(journal),
+                    file_name="smart_market_analysis_journal.csv",
+                    mime="text/csv",
+                    width="stretch",
+                )
+                st.caption(
+                    "برای ماندگاری بین نشست‌ها، فایل CSV را پس از ثبت تحلیل دانلود و نگهداری کنید؛ "
+                    "در نشست بعد همان فایل را بارگذاری کنید. این روش فایل‌محور است و ادعای "
+                    "ذخیره‌سازی دائمی سمت سرور ندارد."
+                )
 
     except Exception as exc:
         st.error("دریافت یا پردازش داده ناموفق بود.")
