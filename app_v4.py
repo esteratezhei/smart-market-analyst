@@ -791,22 +791,23 @@ with st.spinner("دریافت و کنترل کندل‌های بیت‌کوین 
                 "هیچ احتمال، قیمت ورود، حدضرر یا هدف ساختگی نمایش داده نمی‌شود."
             )
 
-            st.subheader("قیمت و میانگین‌های متحرک")
-            chart = data[["close", "EMA20", "EMA50", "EMA100", "EMA200", "SMA200"]].rename(
-                columns={
-                    "close": "قیمت",
-                    "EMA20": "EMA 20",
-                    "EMA50": "EMA 50",
-                    "EMA100": "EMA 100",
-                    "EMA200": "EMA 200",
-                    "SMA200": "SMA 200",
-                }
-            )
-            st.line_chart(chart)
-            st.subheader("حجم معاملات")
-            st.bar_chart(data[["volume"]].rename(columns={"volume": "حجم"}))
-            st.subheader("شاخص‌های محاسبه‌شده")
-            st.dataframe(data.tail(12).sort_index(ascending=False), width="stretch")
+            with st.expander("نمودارها و داده خام", expanded=False):
+                st.subheader("قیمت و میانگین‌های متحرک")
+                chart = data[["close", "EMA20", "EMA50", "EMA100", "EMA200", "SMA200"]].rename(
+                    columns={
+                        "close": "قیمت",
+                        "EMA20": "EMA 20",
+                        "EMA50": "EMA 50",
+                        "EMA100": "EMA 100",
+                        "EMA200": "EMA 200",
+                        "SMA200": "SMA 200",
+                    }
+                )
+                st.line_chart(chart)
+                st.subheader("حجم معاملات")
+                st.bar_chart(data[["volume"]].rename(columns={"volume": "حجم"}))
+                st.subheader("شاخص‌های محاسبه‌شده")
+                st.dataframe(data.tail(12).sort_index(ascending=False), width="stretch")
 
             with st.expander("دفتر ثبت تحلیل و خروجی پشتیبان", expanded=False):
                 st.caption(
