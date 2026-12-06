@@ -89,3 +89,12 @@
 - آزمون‌های داده تاریخی Kraken، تطبیق API زنده، baseline، CHOCH، چرخه، price action، الگوها، liquidity و snapshot microstructure موفق شدند.
 - محدودیت منابع: BLS `partial`، FRED `unavailable` به علت timeout، order book/trades Kraken `ok` با 100 سطح و 1000 معامله. دو مرحله FRED و microstructure `continue-on-error` هستند؛ نتیجه کل CI نباید با دسترسی کامل همه منابع اشتباه شود.
 - HEAD فعلی سه commit مستنداتی جلوتر از SHA اجرای CI است؛ مقایسه Git تأیید می‌کند هیچ کد اجرایی پس از اجرای 311 تغییر نکرده است.
+
+
+## تأیید نهایی CI شماره 312 — 2026-12-06
+- Run ID: `47646400878`، شماره اجرا: 312، workflow: `V4 Kraken data health and tests`.
+- نتیجه نهایی: `completed / success`؛ job `data-core-check` نیز `completed / success`.
+- SHA اجرا: `4b63bfd0c7243ccd9f26ff2db718ebe690de5e7d`؛ همان commit تغییر رابط موبایل.
+- همه مراحل اصلی workflow موفق شدند: نصب وابستگی‌ها، compile، unit tests، Streamlit live-data smoke، تأیید آرشیو تاریخی Kraken، مقایسه داده زنده/آرشیو، ارزیابی baseline و CHOCH، ارزیابی رویدادهای چرخه و خانواده الگوها، و smoke check تقویم کلان/FRED و microstructure.
+- این run تأیید می‌کند تغییر UI در همان SHA آزموده شده است. نتیجه مراحل غیرمسدودکننده FRED و microstructure فقط تکمیل اجرای step را نشان می‌دهد؛ به‌تنهایی دسترس‌پذیری/کیفیت داده آن منابع را تضمین نمی‌کند.
+- این موفقیت، edge معاملاتی، پیش‌بینی زودهنگام کف/سقف، استقرار Streamlit Cloud، دوام server-side دفتر ثبت یا آزمون واقعی Android را اثبات نمی‌کند.
