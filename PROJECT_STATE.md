@@ -4,7 +4,7 @@
 مخزن: `esteratezhei/smart-market-analyst`  
 شاخه: `v4-data-foundation`  
 آخرین commit کد پیش از مستندسازی: `e14d4664abdaf867c467bde1238e75bec536014b`  
-آخرین commit مستندسازی تا این لحظه: `ddbcf4a0cb7a857d547108b50c611777f1a5d619`
+آخرین commit ثبت‌شده در مستندات تا پیش از این به‌روزرسانی: `281daafc36b9ab9b18e8b73bfbb5b5b7e9e99ddc`
 
 ## وضعیت محصول
 **وضعیت: پژوهشی؛ آماده سیگنال زنده یا پایش ابری مستقل اعلام نشده است.**
