@@ -61,3 +61,14 @@
 - همه مراحل شماره 5 تا 21 موفق: compile، market data unit tests، Streamlit live-data smoke test، تأیید آرشیو Kraken، تطبیق کندل‌های زنده و تاریخی، baseline، CHOCH، cycle turns، price action، double patterns، liquidity، candlestick، triangle، head-and-shoulders، macro calendars، FRED smoke check و Kraken orderbook/trades.
 - محدودیت: run روی push README اجرا شد؛ این نتیجه آزمون‌های workflow در آن commit است. پایش مستقل ۱۵ دقیقه‌ای، DB/forecast ledger، Telegram end-to-end و استقرار cloud در workflow فعلی آزموده نشده‌اند.
 - مستندات تاریخچه و الزامات احیاشده در `CHAT_HISTORY_RECONSTRUCTION.md` ثبت شده‌اند.
+
+
+## تأیید نهایی اجرای 306 و تطبیق با HEAD — 2026-12-06
+- Run ID: `47642302726`، run number: 306، نتیجه: `completed / success`.
+- job: `data-core-check`، نتیجه: `completed / success`.
+- تمام 24 مرحله job موفق شدند: checkout، setup، نصب وابستگی‌ها، compile، unit tests، Streamlit live-data smoke، آرشیو Kraken، تطبیق داده زنده/تاریخی، baseline، CHOCH، چرخه، price action، الگوهای دوقلو، liquidity، candlestick، triangle، head-and-shoulders، تقویم BLS/FOMC، FRED smoke و orderbook/trades.
+- SHA اجرا: `4794098055b26a6b57814e8a755fba0453fdf8f7`.
+- HEAD شاخه در ممیزی: `defa7ef8f4acdb80696d1ecef8c8fec420b9e6e1`.
+- Git compare: HEAD هشت commit جلوتر است؛ فقط فایل‌های مستنداتی `CHAT_HISTORY_RECONSTRUCTION.md`, `DECISIONS_LOG.md`, `PROJECT_MASTER.md`, `PROJECT_STATE.md`, `ROADMAP.md`, `TEST_REPORT.md` تغییر کرده‌اند؛ هیچ فایل کد اجرایی در این فاصله تغییر نکرده است.
+- بنابراین نتیجه CI از نظر کد به HEAD فعلی قابل انتساب است. این آزمون، پیش‌بینی دقیق کف/سقف، مزیت معاملاتی، Forecast Ledger دائمی، استقرار cloud، پایش مستقل یا Telegram را اثبات نمی‌کند.
+- ماتریس قابلیت‌ها و محدودیت‌ها در `CAPABILITY_AUDIT.md` ثبت شده است.
