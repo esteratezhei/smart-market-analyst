@@ -79,3 +79,13 @@
 - FRED: وضعیت `unavailable` به علت timeout اتصال (12 ثانیه). این مرحله در workflow `continue-on-error: true` است؛ بنابراین run موفق باقی ماند، اما FRED در آن اجرا قابل استفاده نبود.
 - Kraken order book: وضعیت `ok`، 100 سطح عمق؛ معاملات: وضعیت `ok`، 1000 معامله نمونه. این snapshot است و تاریخچه کافی برای ادعای رفتار نهنگ‌ها فراهم نمی‌کند.
 - تفسیر صحیح: CI موفق، سلامت کد و آزمون‌های غیرمسدودکننده را نشان می‌دهد؛ دسترسی همه منابع یا صحت تمام داده‌های بیرونی را تضمین نمی‌کند.
+
+
+## اجرای CI پس از افزودن دفتر CSV — run 311
+- Run ID `47643918463`، شماره 311، SHA اجرا `eb72007610cca4716daa229c6dca70736b4f0798`، نتیجه نهایی `completed / success`.
+- تمام 24 مرحله job موفق شدند؛ compile و Streamlit live-data smoke نیز موفق بودند.
+- تست‌های واحد: `Ran 135 tests`، نتیجه `OK`.
+- هر شش آزمون `analysis_journal` موفق: round-trip، idempotency شناسه، رد شناسه تکراری، رد قیمت نامعتبر، رد ستون ناقص و رد زمان بدون timezone.
+- آزمون‌های داده تاریخی Kraken، تطبیق API زنده، baseline، CHOCH، چرخه، price action، الگوها، liquidity و snapshot microstructure موفق شدند.
+- محدودیت منابع: BLS `partial`، FRED `unavailable` به علت timeout، order book/trades Kraken `ok` با 100 سطح و 1000 معامله. دو مرحله FRED و microstructure `continue-on-error` هستند؛ نتیجه کل CI نباید با دسترسی کامل همه منابع اشتباه شود.
+- HEAD فعلی سه commit مستنداتی جلوتر از SHA اجرای CI است؛ مقایسه Git تأیید می‌کند هیچ کد اجرایی پس از اجرای 311 تغییر نکرده است.
