@@ -253,6 +253,23 @@ def evaluate_daily_btc() -> dict[str, object]:
         "development_history": (candles.index[0], holdout_start),
         "chronological_holdout": (holdout_start, evaluation_cutoff + pd.Timedelta(nanoseconds=1)),
     }
+    # Precompute each causal structure scale once. The previous nested loop
+    # rebuilt identical structures for every reference reversal threshold,
+    # adding runtime without changing any evaluation result.
+    major_scale_turns = {}
+    for swing_bars in (14, 21, 30, 45):
+        scale_structure = detect_market_structure(
+            candles, left_bars=swing_bars, right_bars=swing_bars
+        )
+        scale_turns = detect_structural_turns(scale_structure).reset_index()
+        if "reversal_confirmed_at" not in scale_turns.columns:
+            scale_turns["reversal_confirmed_at"] = pd.Series(
+                dtype="datetime64[ns, UTC]"
+            )
+        major_scale_turns[swing_bars] = filter_predictions_known_by(
+            scale_turns, evaluation_cutoff
+        )
+
     for reversal_pct in (0.35, 0.45, 0.55):
         major_labels = label_directional_change_turns(
             candles, reversal_pct=reversal_pct
@@ -265,18 +282,7 @@ def evaluate_daily_btc() -> dict[str, object]:
             )
         ]
         scale_results = {}
-        for swing_bars in (14, 21, 30, 45):
-            scale_structure = detect_market_structure(
-                candles, left_bars=swing_bars, right_bars=swing_bars
-            )
-            scale_turns = detect_structural_turns(scale_structure).reset_index()
-            if "reversal_confirmed_at" not in scale_turns.columns:
-                scale_turns["reversal_confirmed_at"] = pd.Series(
-                    dtype="datetime64[ns, UTC]"
-                )
-            scale_turns = filter_predictions_known_by(
-                scale_turns, evaluation_cutoff
-            )
+        for swing_bars, scale_turns in major_scale_turns.items():
             scale_eval = evaluate_turn_predictions(
                 scale_turns, major_labels,
                 maximum_time_error_days=MAXIMUM_TIME_ERROR_DAYS,
@@ -320,13 +326,12 @@ def evaluate_daily_btc() -> dict[str, object]:
                 major_labels, holdout_start,
                 evaluation_cutoff + pd.Timedelta(nanoseconds=1),
             )
-            holdout_cutoff = evaluation_cutoff
             holdout_predictions = filter_predictions_known_by(
-                holdout_predictions, holdout_cutoff
+                holdout_predictions, evaluation_cutoff
             )
             holdout_labels = holdout_labels[
                 pd.to_datetime(holdout_labels["label_confirmed_at"], utc=True)
-                <= holdout_cutoff
+                <= evaluation_cutoff
             ]
             tolerance_sensitivity = {}
             for tolerance_days in (45, 90, 180):
