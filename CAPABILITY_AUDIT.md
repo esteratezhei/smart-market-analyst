@@ -70,3 +70,11 @@
 - FRED در smoke check با timeout شبکه و وضعیت `unavailable` برگشت. چون مرحله workflow دارای `continue-on-error: true` است، این دسترس‌ناپذیری مانع موفقیت کل CI نشده است.
 - snapshot دفتر سفارش Kraken با وضعیت `ok` و 100 سطح عمق؛ endpoint معاملات نیز با وضعیت `ok` و 1000 معامله نمونه برگشت. این فقط snapshot جاری است، نه تاریخچه orderflow.
 - بنابراین «CI success» یعنی مراحل workflow طبق قراردادشان اجرا شده‌اند؛ نباید آن را به معنی دسترس‌پذیری کامل تمام منابع خارجی تفسیر کرد.
+
+
+## تأیید مجدد کد پس از دفتر CSV
+- GitHub Actions run `47643918463` (311) روی commit `eb72007610cca4716daa229c6dca70736b4f0798`، نتیجه `success`، تمام 24 مرحله موفق و 135 تست واحد `OK`.
+- Streamlit live-data smoke، compile و تست‌های اختصاصی دفتر CSV موفق شدند.
+- HEAD فعلی سه commit جلوتر از run 311 است و فقط سه فایل مستنداتی تغییر کرده‌اند؛ کد اجرایی همان کد آزموده‌شده است.
+- دفتر CSV قابل انتقال اکنون پیاده‌سازی و آزموده شده است؛ این دفتر server-side durable نیست و هنوز outcome scoring خودکار ندارد.
+- BLS در اجرای 311 ناقص و FRED به علت timeout در دسترس نبود؛ Kraken order book/trades snapshot موفق بود. این محدودیت‌ها باید در رابط شفاف بمانند.
