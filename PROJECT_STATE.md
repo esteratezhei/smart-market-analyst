@@ -4,7 +4,7 @@
 مخزن: `esteratezhei/smart-market-analyst`  
 شاخه: `v4-data-foundation`  
 آخرین commit کد پیش از مستندسازی: `e14d4664abdaf867c467bde1238e75bec536014b`  
-آخرین commit مستندسازی تا این لحظه: `afa7bd829c194112d81970410ab06682c390e79c`
+آخرین commit مستندسازی تا این لحظه: `ddbcf4a0cb7a857d547108b50c611777f1a5d619`
 
 ## وضعیت محصول
 **وضعیت: پژوهشی؛ آماده سیگنال زنده یا پایش ابری مستقل اعلام نشده است.**
@@ -42,4 +42,4 @@
 7. اجرای CI روی آخرین commit و بررسی خروجی واقعی، نه صرفاً تعریف workflow.
 
 ## آخرین اقدام ثبت‌شده
-در این نوبت پنج سند مرجع ایجاد و README به فهرست آن‌ها متصل شد. commitهای ایجاد اسناد: PROJECT_MASTER `8f80faca63b11a33e7cc79865ad780afaad123ba`؛ PROJECT_STATE `e66c279e1678a0d317c5f2a485a693b24940218d`؛ DECISIONS_LOG `c76c856f97d5b7d03188d91ffe24da8a24985540`؛ ROADMAP `811b6dfcf9d16d6084bad6d0906419a8e224ffee`؛ TEST_REPORT `5e7308f1a52dec9ec02b41b7663a3005fd4daa22`. README index commit: `afa7bd829c194112d81970410ab06682c390e79c`. پس از هر تغییر مهم، این فایل و گزارش آزمون به‌روزرسانی شوند.
+در این نوبت پنج سند مرجع ایجاد و README به فهرست آن‌ها متصل شد. اجرای GitHub Actions شماره `47635034564` (run 305) بر اثر تغییر README شروع شده است؛ وضعیت هنگام آخرین بررسی in_progress و مراحل compile و unit tests موفق بوده‌اند. commitهای ایجاد اسناد: PROJECT_MASTER `8f80faca63b11a33e7cc79865ad780afaad123ba`؛ PROJECT_STATE `e66c279e1678a0d317c5f2a485a693b24940218d`؛ DECISIONS_LOG `c76c856f97d5b7d03188d91ffe24da8a24985540`؛ ROADMAP `811b6dfcf9d16d6084bad6d0906419a8e224ffee`؛ TEST_REPORT `5e7308f1a52dec9ec02b41b7663a3005fd4daa22`. README index commit: `afa7bd829c194112d81970410ab06682c390e79c`. پس از هر تغییر مهم، این فایل و گزارش آزمون به‌روزرسانی شوند.
