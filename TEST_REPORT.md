@@ -46,3 +46,9 @@
 4. آزمون forecast ledger از ثبت تا ارزیابی نتیجه.
 5. آزمون هشدار Telegram end-to-end بدون افشای secrets.
 6. تست استقرار واقعی از گوشی و چند نشست مستقل.
+
+
+## اجرای جاری پس از ایجاد فهرست اسناد
+- GitHub Actions run: `47635034564` (run 305)، trigger: push روی commit README `afa7bd829c194112d81970410ab06682c390e79c`.
+- آخرین مشاهده: job در حال اجرا؛ compile و unit tests موفق؛ Streamlit AppTest در حال اجرا؛ مراحل بعدی pending.
+- تا پایان run نتیجه نهایی اعلام نمی‌شود.
