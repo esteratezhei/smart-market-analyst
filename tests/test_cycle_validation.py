@@ -123,6 +123,26 @@ class TurnEvaluationTests(unittest.TestCase):
         bottom = result["by_turn_type"]["potential_bottom"]
         self.assertEqual(bottom["matched"], 2)
 
+    def test_rejects_prediction_confirmed_before_its_pivot(self):
+        predictions = pd.DataFrame([
+            {"turn_type": "potential_bottom", "pivot_time": "2020-01-10T00:00:00Z",
+             "pivot_price": 100., "reversal_confirmed_at": "2020-01-09T00:00:00Z"},
+        ])
+        labels = pd.DataFrame(columns=["turn_type", "pivot_time", "pivot_price"])
+        with self.assertRaisesRegex(ValueError, "confirmation cannot precede"):
+            evaluate_turn_predictions(predictions, labels)
+
+    def test_rejects_reference_label_confirmed_before_its_pivot(self):
+        predictions = pd.DataFrame(columns=[
+            "turn_type", "pivot_time", "pivot_price", "reversal_confirmed_at"
+        ])
+        labels = pd.DataFrame([
+            {"turn_type": "potential_top", "pivot_time": "2020-01-10T00:00:00Z",
+             "pivot_price": 110., "label_confirmed_at": "2020-01-09T00:00:00Z"},
+        ])
+        with self.assertRaisesRegex(ValueError, "label confirmation cannot precede"):
+            evaluate_turn_predictions(predictions, labels)
+
     def test_unmatched_events_have_no_fabricated_error_metrics(self):
         labels = pd.DataFrame([
             {"turn_type": "potential_top", "pivot_time": "2020-01-01T00:00:00Z", "pivot_price": 100.},
